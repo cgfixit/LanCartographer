@@ -18,6 +18,7 @@ now live in [`build/`](../build), and the README images in
 
 | Record | Coverage |
 | --- | --- |
+| [CLI scan arguments, 2026-11-28](verification/cli-scan-arguments-2026-11-28.md) | Invalid targets and stray arguments, loopback connection counts, and native inventory |
 | [Targeted macOS ARP lookup, 2026-11-28](verification/targeted-arp-2026-11-28.md) | Owned cache hit and miss timings, packaged macOS 26 CLI comparison, and macOS 27 visibility limits |
 | [GUI subnet authorization, 2026-11-24](verification/gui-subnet-scope-2026-11-24.md) | Network changes and failed discovery in the GUI test driver, plus packaged macOS scan and service confirmations on loopback |
 | [Scan bounds, 2026-11-21](verification/scan-bounds-2026-11-21.md) | CLI rejects a zero or negative `--timeout` on a loopback fixture; Stop skips name and MAC lookups (focused test fails on `main`, passes here); Stop timing in the native app not measured |

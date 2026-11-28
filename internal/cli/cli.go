@@ -51,7 +51,15 @@ func Run(args []string, stdout, stderr io.Writer) int {
 func run(args []string, stdout, stderr io.Writer, d deps) int {
 	fs := flag.NewFlagSet("lancartographer", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	rangeArg := fs.String("range", "", "CIDR range to scan (default: every local physical subnet)")
+	var requestedRange netip.Prefix
+	fs.Func("range", "IPv4 `CIDR` to scan (default: every local physical subnet)", func(value string) error {
+		p, err := netip.ParsePrefix(value)
+		if err != nil {
+			return fmt.Errorf("invalid CIDR: %w", err)
+		}
+		requestedRange = p.Masked()
+		return nil
+	})
 	portsArg := fs.String("ports", probe.DefaultPortsCSV, "comma-separated TCP ports to probe")
 	timeout := fs.Duration("timeout", 400*time.Millisecond,
 		"per-host dial timeout; the per-dial probe timeout is 2x this value")
@@ -68,6 +76,10 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 	authorized := fs.Bool("i-am-authorized", false, "confirm authorization for ranges that require it")
 	if err := fs.Parse(args); err != nil {
 		return 2 // flag package already reported to stderr
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintf(stderr, "lancartographer: unexpected argument %q; use --range CIDR to specify a target\n", fs.Arg(0))
+		return 2
 	}
 
 	// net.Dialer treats a zero timeout as none (dials wait for the OS
@@ -87,7 +99,7 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 	// Local subnets drive both the confirmation gate and, when --range is
 	// omitted, the scan target list.
 	ifs, err := d.localSubnets(false)
-	if err != nil && *rangeArg == "" {
+	if err != nil && !requestedRange.IsValid() {
 		fmt.Fprintf(stderr, "lancartographer: cannot enumerate local interfaces: %v\n", err)
 		return 3
 	}
@@ -97,13 +109,8 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 	}
 
 	var targets []netip.Prefix
-	if *rangeArg != "" {
-		p, err := netip.ParsePrefix(*rangeArg)
-		if err != nil {
-			fmt.Fprintf(stderr, "lancartographer: --range %q is not a valid CIDR: %v\n", *rangeArg, err)
-			return 2
-		}
-		targets = []netip.Prefix{p.Masked()}
+	if requestedRange.IsValid() {
+		targets = []netip.Prefix{requestedRange}
 	} else {
 		if len(local) == 0 {
 			fmt.Fprintln(stderr, "lancartographer: no local interfaces found; pass --range CIDR explicitly")
