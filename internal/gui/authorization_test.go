@@ -9,8 +9,6 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2/test"
-
-	"github.com/local/lancartographer/internal/discover"
 )
 
 // The pending measurement holds any accepted scan in the queue so a gate
@@ -39,14 +37,14 @@ func TestScanUsesCurrentSubnets(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			u := newTestUI(t)
 			job := holdScan(t, u)
-			u.deps.localSubnets = func(virtual bool) ([]discover.InterfaceInfo, error) {
+			u.deps.localSubnets = func(virtual bool) ([]netip.Prefix, error) {
 				if virtual {
 					t.Fatal("virtual interfaces included in the gate")
 				}
 				if tc.err != nil {
-					return []discover.InterfaceInfo{{Prefix: netip.MustParsePrefix("192.168.1.0/24")}}, tc.err
+					return []netip.Prefix{netip.MustParsePrefix("192.168.1.0/24")}, tc.err
 				}
-				return []discover.InterfaceInfo{{Prefix: netip.MustParsePrefix("10.11.12.1/24")}}, nil
+				return []netip.Prefix{netip.MustParsePrefix("10.11.12.1/24")}, nil
 			}
 			u.subnet.SetText(tc.target)
 			u.onScan()
@@ -75,7 +73,7 @@ func TestServiceConfirmationRefreshesScope(t *testing.T) {
 	u.showServiceCheck(&servicePrefill{host: "192.168.1.20", port: 443})
 	v := u.serviceView
 	t.Cleanup(v.win.Close)
-	u.deps.localSubnets = func(bool) ([]discover.InterfaceInfo, error) { return nil, nil }
+	u.deps.localSubnets = func(bool) ([]netip.Prefix, error) { return nil, nil }
 	target, err := v.serviceTarget()
 	if err != nil {
 		t.Fatal(err)

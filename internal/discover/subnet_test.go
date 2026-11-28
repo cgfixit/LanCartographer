@@ -68,9 +68,8 @@ func fakeAdapters(t *testing.T, aps []winutil.AdapterPrefix, err error) {
 	t.Cleanup(func() { adapterPrefixes = orig })
 }
 
-func ap(name, prefix string, ifType uint32, up bool) winutil.AdapterPrefix {
+func ap(prefix string, ifType uint32, up bool) winutil.AdapterPrefix {
 	return winutil.AdapterPrefix{
-		Name:   name,
 		Prefix: netip.MustParsePrefix(prefix).Masked(),
 		IfType: ifType,
 		Up:     up,
@@ -79,8 +78,8 @@ func ap(name, prefix string, ifType uint32, up bool) winutil.AdapterPrefix {
 
 func TestLocalSubnetsKeepsPhysicalUpIPv4(t *testing.T) {
 	fakeAdapters(t, []winutil.AdapterPrefix{
-		ap("Ethernet", "192.168.1.10/24", 6, true),
-		ap("Wi-Fi", "10.0.0.5/24", 71, true),
+		ap("192.168.1.10/24", 6, true),
+		ap("10.0.0.5/24", 71, true),
 	}, nil)
 	infos, err := LocalSubnets(false)
 	if err != nil {
@@ -89,62 +88,62 @@ func TestLocalSubnetsKeepsPhysicalUpIPv4(t *testing.T) {
 	if len(infos) != 2 {
 		t.Fatalf("got %d interfaces, want 2: %v", len(infos), infos)
 	}
-	if infos[0].Name != "Ethernet" || infos[0].Prefix != mustPrefix(t, "192.168.1.0/24") {
+	if infos[0] != mustPrefix(t, "192.168.1.0/24") {
 		t.Errorf("infos[0] = %+v", infos[0])
 	}
-	if infos[1].Name != "Wi-Fi" || infos[1].Prefix != mustPrefix(t, "10.0.0.0/24") {
+	if infos[1] != mustPrefix(t, "10.0.0.0/24") {
 		t.Errorf("infos[1] = %+v", infos[1])
 	}
 }
 
 func TestLocalSubnetsDropsVirtualUnlessIncluded(t *testing.T) {
 	aps := []winutil.AdapterPrefix{
-		ap("Ethernet", "192.168.1.10/24", 6, true),
-		ap("WSL", "172.20.0.1/20", 131, true),
+		ap("192.168.1.10/24", 6, true),
+		ap("172.20.0.1/20", 131, true),
 	}
 	fakeAdapters(t, aps, nil)
 	infos, err := LocalSubnets(false)
 	if err != nil {
 		t.Fatalf("LocalSubnets: %v", err)
 	}
-	if len(infos) != 1 || infos[0].Name != "Ethernet" {
+	if len(infos) != 1 || infos[0] != mustPrefix(t, "192.168.1.0/24") {
 		t.Fatalf("LocalSubnets(false) = %v, want only Ethernet", infos)
 	}
 	infos, err = LocalSubnets(true)
 	if err != nil {
 		t.Fatalf("LocalSubnets: %v", err)
 	}
-	if len(infos) != 2 {
+	if len(infos) != 2 || infos[0] != mustPrefix(t, "192.168.1.0/24") || infos[1] != mustPrefix(t, "172.20.0.0/20") {
 		t.Fatalf("LocalSubnets(true) = %v, want Ethernet + WSL", infos)
 	}
 }
 
 func TestLocalSubnetsDropsDownLoopbackLinkLocal(t *testing.T) {
 	fakeAdapters(t, []winutil.AdapterPrefix{
-		ap("Ethernet", "192.168.1.10/24", 6, true),
-		ap("Ethernet Down", "192.168.99.10/24", 6, false),
-		ap("Loopback", "127.0.0.1/8", 24, true),
-		ap("LinkLocal", "169.254.5.5/16", 6, true),
+		ap("192.168.1.10/24", 6, true),
+		ap("192.168.99.10/24", 6, false),
+		ap("127.0.0.1/8", 24, true),
+		ap("169.254.5.5/16", 6, true),
 	}, nil)
 	infos, err := LocalSubnets(false)
 	if err != nil {
 		t.Fatalf("LocalSubnets: %v", err)
 	}
-	if len(infos) != 1 || infos[0].Name != "Ethernet" {
+	if len(infos) != 1 || infos[0] != mustPrefix(t, "192.168.1.0/24") {
 		t.Fatalf("LocalSubnets = %v, want only Ethernet", infos)
 	}
 }
 
 func TestLocalSubnetsDropsIPv6(t *testing.T) {
 	fakeAdapters(t, []winutil.AdapterPrefix{
-		{Name: "Ethernet", Prefix: netip.MustParsePrefix("fe80::1/64"), IfType: 6, Up: true},
-		ap("Ethernet", "192.168.1.10/24", 6, true),
+		{Prefix: netip.MustParsePrefix("fe80::1/64"), IfType: 6, Up: true},
+		ap("192.168.1.10/24", 6, true),
 	}, nil)
 	infos, err := LocalSubnets(false)
 	if err != nil {
 		t.Fatalf("LocalSubnets: %v", err)
 	}
-	if len(infos) != 1 || !infos[0].Prefix.Addr().Is4() {
+	if len(infos) != 1 || infos[0] != mustPrefix(t, "192.168.1.0/24") {
 		t.Fatalf("LocalSubnets = %v, want only the IPv4 subnet", infos)
 	}
 }

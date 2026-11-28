@@ -65,7 +65,6 @@ func AdapterPrefixes() ([]AdapterPrefix, error) {
 				continue
 			}
 			out = append(out, AdapterPrefix{
-				Name:   iface.Name,
 				Prefix: netip.PrefixFrom(ip4, ones).Masked(),
 				IfType: darwinIfTypeEthernet,
 				Up:     true,

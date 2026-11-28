@@ -4,11 +4,9 @@ package winutil
 
 import "net/netip"
 
-// AdapterPrefix is one IPv4 unicast address on a network adapter, reduced to
-// the adapter's friendly name, the on-link prefix, and the adapter's
-// interface type and operational status.
+// AdapterPrefix records an IPv4 on-link prefix and the adapter's type and
+// operational status.
 type AdapterPrefix struct {
-	Name   string
 	Prefix netip.Prefix
 	IfType uint32
 	Up     bool

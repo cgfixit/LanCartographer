@@ -44,7 +44,7 @@ const Version = "0.1.0"
 
 // guiDeps binds the outside world so widget code stays decision-free.
 type guiDeps struct {
-	localSubnets func(includeVirtual bool) ([]discover.InterfaceInfo, error)
+	localSubnets func(includeVirtual bool) ([]netip.Prefix, error)
 	isElevated   func() bool
 }
 
@@ -196,12 +196,12 @@ func newUI(a fyne.App, w fyne.Window, deps guiDeps) *ui {
 // refreshLocalSubnets replaces dropdown suggestions without changing the entered
 // target. A failed read leaves no prefix eligible for implicit authorization.
 func (u *ui) refreshLocalSubnets() []netip.Prefix {
-	ifs, err := u.deps.localSubnets(false)
+	prefixes, err := u.deps.localSubnets(false)
 	var local []netip.Prefix
 	var options []string
 	if err == nil {
-		for _, i := range ifs {
-			p := i.Prefix.Masked()
+		for _, prefix := range prefixes {
+			p := prefix.Masked()
 			local = append(local, p)
 			options = append(options, p.String())
 		}

@@ -11,7 +11,6 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/local/lancartographer/internal/discover"
 	"github.com/local/lancartographer/internal/favorites"
 	"github.com/local/lancartographer/internal/model"
 )
@@ -26,10 +25,8 @@ func newTestUI(t *testing.T) *ui {
 	w := a.NewWindow("test")
 	w.Resize(fyne.NewSize(1120, 680))
 	u := newUI(a, w, guiDeps{
-		localSubnets: func(bool) ([]discover.InterfaceInfo, error) {
-			return []discover.InterfaceInfo{
-				{Name: "eth0", Prefix: netip.MustParsePrefix("192.168.1.0/24")},
-			}, nil
+		localSubnets: func(bool) ([]netip.Prefix, error) {
+			return []netip.Prefix{netip.MustParsePrefix("192.168.1.0/24")}, nil
 		},
 		isElevated: func() bool { return true },
 	})

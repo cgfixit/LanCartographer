@@ -15,7 +15,6 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/local/lancartographer/internal/discover"
 	"github.com/local/lancartographer/internal/model"
 	"github.com/local/lancartographer/internal/probe"
 	"github.com/local/lancartographer/internal/scan"
@@ -24,12 +23,12 @@ import (
 // fakeDeps returns a deps seam with one local subnet and a scanRun that
 // emits the given hosts (plus EventDone) and returns nil.
 func fakeDeps(local []string, hosts ...model.Host) deps {
-	var infos []discover.InterfaceInfo
+	var prefixes []netip.Prefix
 	for _, l := range local {
-		infos = append(infos, discover.InterfaceInfo{Name: "fake0", Prefix: netip.MustParsePrefix(l)})
+		prefixes = append(prefixes, netip.MustParsePrefix(l))
 	}
 	return deps{
-		localSubnets: func(bool) ([]discover.InterfaceInfo, error) { return infos, nil },
+		localSubnets: func(bool) ([]netip.Prefix, error) { return prefixes, nil },
 		scanRun: func(_ context.Context, target netip.Prefix, _ probe.Options, out chan<- scan.Event) error {
 			for _, h := range hosts {
 				if target.Contains(h.IP) {
@@ -87,7 +86,7 @@ func TestInvalidScanArgumentsStopBeforeDiscovery(t *testing.T) {
 			d := fakeDeps([]string{"192.0.2.0/24"})
 			discovered := false
 			list := d.localSubnets
-			d.localSubnets = func(includeVirtual bool) ([]discover.InterfaceInfo, error) {
+			d.localSubnets = func(includeVirtual bool) ([]netip.Prefix, error) {
 				discovered = true
 				return list(includeVirtual)
 			}
