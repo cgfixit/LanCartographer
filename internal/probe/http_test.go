@@ -43,7 +43,7 @@ func httpTitleFixture(t *testing.T, body string) (netip.Addr, int) {
 	return ip, port
 }
 
-func TestHTTPTitle(t *testing.T) {
+func TestHTTPGetTitle(t *testing.T) {
 	longTitle := strings.Repeat("a", 100)
 	cases := []struct {
 		name       string
@@ -127,9 +127,9 @@ func TestHTTPTitle(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			ip, port := httpTitleFixture(t, tc.body)
-			status, title, err := HTTPTitle(context.Background(), ip, port, false)
+			status, title, _, err := httpGet(context.Background(), ip, port, false)
 			if err != nil {
-				t.Fatalf("HTTPTitle: %v", err)
+				t.Fatalf("httpGet: %v", err)
 			}
 			if status != tc.wantStatus {
 				t.Errorf("status = %d, want %d", status, tc.wantStatus)
@@ -141,10 +141,10 @@ func TestHTTPTitle(t *testing.T) {
 	}
 }
 
-func TestHTTPTitle_NoServer(t *testing.T) {
+func TestHTTPGetNoServer(t *testing.T) {
 	ip := netip.MustParseAddr("127.0.0.1")
 	port := closedPort(t)
-	status, title, err := HTTPTitle(context.Background(), ip, port, false)
+	status, title, _, err := httpGet(context.Background(), ip, port, false)
 	if err == nil {
 		t.Fatalf("expected error against closed port, got status=%d title=%q", status, title)
 	}
@@ -161,7 +161,7 @@ func TestDetectWeb_ExtractsTitle(t *testing.T) {
 	}
 }
 
-func TestHTTPTitle_DoesNotFollowRedirects(t *testing.T) {
+func TestHTTPGetDoesNotFollowRedirects(t *testing.T) {
 	// Server B counts hits: a redirect-following probe would reach it.
 	var hitsB atomic.Int32
 	srvB := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -192,9 +192,9 @@ func TestHTTPTitle_DoesNotFollowRedirects(t *testing.T) {
 		t.Fatalf("parse ip: %v", err)
 	}
 
-	status, _, err := HTTPTitle(context.Background(), ip, port, false)
+	status, _, _, err := httpGet(context.Background(), ip, port, false)
 	if err != nil {
-		t.Fatalf("HTTPTitle: %v (a 302 response is not an error)", err)
+		t.Fatalf("httpGet: %v (a 302 response is not an error)", err)
 	}
 	if status != http.StatusFound {
 		t.Errorf("status = %d, want 302 (the original response, not the redirect target)", status)

@@ -133,9 +133,7 @@ func TestStoreMergesEvents(t *testing.T) {
 	p445 := model.Port{Number: 445, State: model.PortOpen, Service: "smb"}
 
 	// Live port event on an unknown host creates a stub.
-	if ip := s.apply(scan.Event{Kind: scan.EventPortFound, Host: model.Host{IP: netip.MustParseAddr("10.0.0.5"), Ports: []model.Port{p80}}}); ip != "10.0.0.5" {
-		t.Errorf("port event ip = %q", ip)
-	}
+	s.apply(scan.Event{Kind: scan.EventPortFound, Host: model.Host{IP: netip.MustParseAddr("10.0.0.5"), Ports: []model.Port{p80}}})
 	if got := s.len(); got != 1 {
 		t.Fatalf("len = %d, want 1", got)
 	}
@@ -145,7 +143,6 @@ func TestStoreMergesEvents(t *testing.T) {
 	// stub's accumulated observations are dropped by design.
 	full := model.Host{
 		IP:     netip.MustParseAddr("10.0.0.5"),
-		Alive:  true,
 		Name:   "NAS",
 		MAC:    "00:11:22:33:44:55",
 		Vendor: "Acme",
@@ -154,7 +151,7 @@ func TestStoreMergesEvents(t *testing.T) {
 	}
 	s.apply(scan.Event{Kind: scan.EventHostFound, Host: full})
 	got, ok := s.get("10.0.0.5")
-	if !ok || got.Name != "NAS" || len(got.Ports) != 2 || len(got.Shares) != 1 {
+	if !ok || !got.Alive || got.Name != "NAS" || len(got.Ports) != 2 || len(got.Shares) != 1 {
 		t.Errorf("canonical record wrong: %+v", got)
 	}
 
@@ -176,11 +173,10 @@ func TestStoreMergesEvents(t *testing.T) {
 	}
 
 	// Progress/done events carry no host and touch nothing.
-	if ip := s.apply(scan.Event{Kind: scan.EventProgress, Progress: 0.5}); ip != "" {
-		t.Errorf("progress ip = %q", ip)
-	}
-	if ip := s.apply(scan.Event{Kind: scan.EventDone, Progress: 1}); ip != "" {
-		t.Errorf("done ip = %q", ip)
+	s.apply(scan.Event{Kind: scan.EventProgress, Progress: 0.5})
+	s.apply(scan.Event{Kind: scan.EventDone, Progress: 1})
+	if s.len() != 1 {
+		t.Fatal("progress events changed the inventory")
 	}
 }
 

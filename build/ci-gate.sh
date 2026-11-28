@@ -29,11 +29,13 @@ fi
 # Non-GUI packages: Fyne needs CGO, so only these cross-compile (matches ci.yml).
 cross_compile() {
     local packages
-    packages="$(go list ./... | grep -vE 'internal/gui|cmd/lancartographer')"
+    packages="$(go list ./... | grep -vE 'internal/gui|cmd/lancartographer')" || return 1
     # shellcheck disable=SC2086 # word-split the package list on purpose
     CGO_ENABLED=0 GOOS="$1" GOARCH="$2" go build ${packages}
 }
 
+# The if condition suppresses errexit inside check functions. Each check
+# must return tool failures before it inspects output or runs another tool.
 step() {
     local name="$1"
     shift
@@ -48,7 +50,7 @@ step() {
 
 gofmt_check() {
     local out
-    out="$(gofmt -l .)"
+    out="$(gofmt -l .)" || return 1
     if [ -n "${out}" ]; then
         echo "gofmt found unformatted files:"
         echo "${out}"
@@ -71,9 +73,9 @@ GENERATED=(
 
 generate_drift_check() {
     local before after
-    before="$(sha256sum "${GENERATED[@]}")"
-    go generate ./...
-    after="$(sha256sum "${GENERATED[@]}")"
+    before="$(sha256sum "${GENERATED[@]}")" || return 1
+    go generate ./... || return 1
+    after="$(sha256sum "${GENERATED[@]}")" || return 1
     if [ "${before}" != "${after}" ]; then
         echo "go generate ./... changed checked-in artifacts:"
         diff <(echo "${before}") <(echo "${after}") || true
