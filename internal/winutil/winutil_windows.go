@@ -25,7 +25,6 @@ func AdapterPrefixes() ([]AdapterPrefix, error) {
 		}
 		var out []AdapterPrefix
 		for aa := head; aa != nil; aa = aa.Next {
-			name := windows.UTF16PtrToString(aa.FriendlyName)
 			up := aa.OperStatus == windows.IfOperStatusUp
 			for ua := aa.FirstUnicastAddress; ua != nil; ua = ua.Next {
 				sa := ua.Address.Sockaddr
@@ -35,7 +34,6 @@ func AdapterPrefixes() ([]AdapterPrefix, error) {
 				raw := (*windows.RawSockaddrInet4)(unsafe.Pointer(sa))
 				prefix := netip.PrefixFrom(netip.AddrFrom4(raw.Addr), int(ua.OnLinkPrefixLength)).Masked()
 				out = append(out, AdapterPrefix{
-					Name:   name,
 					Prefix: prefix,
 					IfType: aa.IfType,
 					Up:     up,

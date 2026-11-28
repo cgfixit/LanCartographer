@@ -31,7 +31,7 @@ import (
 // external effect the CLI needs binds here, with Run wiring the real
 // implementations.
 type deps struct {
-	localSubnets      func(includeVirtual bool) ([]discover.InterfaceInfo, error)
+	localSubnets      func(includeVirtual bool) ([]netip.Prefix, error)
 	scanRun           func(ctx context.Context, target netip.Prefix, opts probe.Options, out chan<- scan.Event) error
 	exportToFile      func(path string, hosts []model.Host, format string) error
 	needsConfirmation func(target netip.Prefix, local []netip.Prefix) bool
@@ -98,14 +98,14 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 
 	// Local subnets drive both the confirmation gate and, when --range is
 	// omitted, the scan target list.
-	ifs, err := d.localSubnets(false)
+	prefixes, err := d.localSubnets(false)
 	if err != nil && !requestedRange.IsValid() {
 		fmt.Fprintf(stderr, "lancartographer: cannot enumerate local interfaces: %v\n", err)
 		return 3
 	}
 	var local []netip.Prefix
-	for _, inf := range ifs {
-		local = append(local, inf.Prefix.Masked())
+	for _, prefix := range prefixes {
+		local = append(local, prefix.Masked())
 	}
 
 	var targets []netip.Prefix
