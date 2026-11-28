@@ -109,13 +109,16 @@ the original values.
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `--range CIDR` | IPv4 prefix to scan, e.g. `192.168.1.0/24` | omitted: every local physical subnet |
+| `--range CIDR` | IPv4 prefix to scan, e.g. `192.168.1.0/24` | every local physical subnet when omitted |
 | `--ports` | Comma-separated TCP ports to probe (1–65535) | `21,22,23,80,135,139,443,445,515,631,3389,5357,8080,8443,9100` |
 | `--timeout` | Per-host dial timeout, greater than zero; the per-dial probe timeout is 2× this value | `400ms` |
 | `--concurrency` | Global concurrent-dial budget (engine clamps to 256) | `128` |
 | `--json PATH` | Also write JSON to `PATH`; `-` writes only JSON to stdout | off |
 | `--expect FILE` | Check completed inventory against [declared expectations](docs/USER-GUIDE.md#verify-expected-hosts-and-ports) | off |
 | `--i-am-authorized` | Confirm authorization for ranges that require confirmation | off |
+
+A bare CIDR, an empty `--range` value, or any extra positional argument
+exits with code 2 before interface discovery or scanning.
 
 A range requires confirmation, and therefore `--i-am-authorized`, when it is
 outside your local subnets, **or** not RFC 1918 private space, **or** broader

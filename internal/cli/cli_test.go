@@ -71,6 +71,34 @@ func TestUnknownFlagExits2(t *testing.T) {
 	}
 }
 
+func TestInvalidScanArgumentsStopBeforeDiscovery(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"bare CIDR", []string{"127.0.0.1/32"}, "unexpected argument"},
+		{"stray word before flags", []string{"--range", "127.0.0.1/32", "extra", "--expect", "checks.json"}, "unexpected argument"},
+		{"after terminator", []string{"--", "127.0.0.1/32"}, "unexpected argument"},
+		{"empty range", []string{"--range", ""}, "invalid CIDR"},
+		{"empty range with equals", []string{"--range="}, "invalid CIDR"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := fakeDeps([]string{"192.0.2.0/24"})
+			discovered := false
+			list := d.localSubnets
+			d.localSubnets = func(includeVirtual bool) ([]discover.InterfaceInfo, error) {
+				discovered = true
+				return list(includeVirtual)
+			}
+			code, stdout, stderr := runCLI(d, tc.args...)
+			if code != 2 || discovered || stdout != "" || !strings.Contains(stderr, tc.want) {
+				t.Fatalf("exit=%d discovered=%v stdout=%q stderr=%q", code, discovered, stdout, stderr)
+			}
+		})
+	}
+}
+
 func TestBadCIDRExits2(t *testing.T) {
 	code, _, stderr := runCLI(fakeDeps([]string{"192.168.1.0/24"}), "--range", "not-a-cidr")
 	if code != 2 {
