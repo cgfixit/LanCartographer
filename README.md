@@ -57,7 +57,7 @@ network data.
 | Area | What you get |
 |---|---|
 | Live scan | Scan a selected or entered IPv4 range with an editable TCP port list (**Default ports** restores it; ranges and invalid values are rejected before scanning). Hosts and open ports stream into the table; the status bar counts hosts, open ports and shares next to the progress bar and elapsed time |
-| Authorization gate | The GUI checks current physical subnets when you click **Scan**. Off-subnet, non-RFC 1918 or broader-than-`/22` ranges need confirmation (CLI `--i-am-authorized`). Check Service and Wake-on-LAN confirm each target. No account, telemetry or update check |
+| Authorization gate | IPv6, IPv4-mapped, and broader-than-`/12` ranges are rejected before confirmation and leave inventory and session in place. Supported off-subnet, non-RFC 1918, or broader-than-`/22` ranges need confirmation (CLI `--i-am-authorized`). Check Service and Wake-on-LAN confirm each target. No account, telemetry or update check |
 | Host discovery | TCP connect, then ARP, then (macOS) one ICMP echo, so a host with every probed port closed still appears; see [How it works](#how-it-works) |
 | Inventory table | Sort by status, name, IP, MAC, vendor, ports or shares. The selected row stays highlighted, ports read compactly (`22 SSH, 443 Web`), and values the scan did not learn show a dim `—` |
 | Host details | Open ports first, each with **Check…**. Closed, unanswered and unconfirmed ports are grouped below |
@@ -86,9 +86,10 @@ network data.
   dials. ARP is the next fallback; on macOS, a host still undetected gets one
   ICMP echo through the system `ping` (one-second cap), so a host with no open
   TCP ports can still report alive.
-- **Concurrency:** up to 64 host workers run at once, and a separate global
-  dial budget (default 128, hard cap 256) bounds TCP dials in flight across
-  liveness and port probes. Those are two different knobs.
+- **Concurrency:** up to 64 host workers run at once. A separate dial budget
+  (default 128, hard cap 256) bounds in-flight TCP dials for liveness and port
+  probes. Each dial goroutine starts only after it holds a slot, so pending
+  work follows that budget rather than the length of the port list.
 - **Port probes:** a TCP connect per port with an exact result. HTTP/HTTPS
   probes are capped at one second and 32 KiB, follow no redirects, and verify
   TLS certificates.
@@ -120,10 +121,12 @@ the original values.
 A bare CIDR, an empty `--range` value, or any extra positional argument
 exits with code 2 before interface discovery or scanning.
 
-A range requires confirmation, and therefore `--i-am-authorized`, when it is
-outside your local subnets, **or** not RFC 1918 private space, **or** broader
-than a `/22`. Every target is checked before anything is scanned, so a refusal
-exits without touching the network.
+Every target is validated before the authorization gate. IPv6, an IPv4-mapped
+prefix, or anything broader than a `/12` exits 2 with a validation error and
+does not suggest `--i-am-authorized`; one such subnet rejects an omitted
+`--range` before any scan. A supported range still needs `--i-am-authorized`
+when it is outside your local subnets, **or** not RFC 1918, **or** broader
+than a `/22`. Refusal exits without touching the network.
 
 Exit codes:
 

@@ -6,8 +6,10 @@
   app itself stays unelevated.
 - **Fail-closed authorization gate.** A target outside your local subnets,
   non-RFC 1918, or broader than a `/22` needs confirmation: a dialog in the
-  GUI, `--i-am-authorized` in the CLI. Refusal means nothing is scanned. The
-  engine also refuses IPv6 and anything broader than a `/12` outright.
+  GUI, `--i-am-authorized` in the CLI. Refusal means nothing is scanned.
+  Before confirmation, the GUI and CLI refuse IPv6, IPv4-mapped prefixes, and
+  anything broader than a `/12` without replacing inventory; the engine
+  refuses the same targets and emits no events.
 - **Bounded probes.** The HTTP, dial-budget and worker limits in
   [How it works](README.md#how-it-works) are fixed invariants, and TLS verification is
   never disabled.
