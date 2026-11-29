@@ -119,6 +119,16 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 		targets = local
 	}
 
+	// Unsupported targets fail before authorization or any scan. An
+	// automatic list then cannot leave earlier subnets scanned, and an
+	// impossible manual range is not presented as an authorization retry.
+	for _, target := range targets {
+		if err := scan.ValidateTarget(target); err != nil {
+			fmt.Fprintf(stderr, "lancartographer: %v\n", err)
+			return 2
+		}
+	}
+
 	// Confirmation gate: check EVERY target before scanning anything, so a
 	// single refusal exits 2 with nothing scanned. Local subnets are
 	// contained by definition, but the /22 breadth rule can still fire.

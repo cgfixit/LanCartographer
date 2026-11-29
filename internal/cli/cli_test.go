@@ -141,6 +141,46 @@ func TestNoLocalInterfacesExits3(t *testing.T) {
 	}
 }
 
+func TestUnsupportedTargetsFailBeforeScan(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"ipv6 without authorization", []string{"--range", "::1/128"}, "only IPv4"},
+		{"ipv6 with authorization", []string{"--range", "::1/128", "--i-am-authorized"}, "only IPv4"},
+		{"overbroad loopback", []string{"--range", "127.0.0.0/8", "--i-am-authorized"}, "range too large"},
+		{"ipv4-mapped", []string{"--range", "::ffff:10.0.0.0/120"}, "IPv4-mapped"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := fakeDeps([]string{"192.168.1.0/24"})
+			scanned := false
+			d.scanRun = func(context.Context, netip.Prefix, probe.Options, chan<- scan.Event) error {
+				scanned = true
+				return nil
+			}
+			code, stdout, stderr := runCLI(d, tc.args...)
+			if code != 2 || scanned || stdout != "" || !strings.Contains(stderr, tc.want) || strings.Contains(stderr, "Re-run with --i-am-authorized") {
+				t.Fatalf("exit=%d scanned=%v stdout=%q stderr=%q", code, scanned, stdout, stderr)
+			}
+		})
+	}
+}
+
+func TestUnsupportedLocalSubnetSkipsEarlierTargets(t *testing.T) {
+	d := fakeDeps([]string{"192.168.1.0/24", "10.0.0.0/8"})
+	var scanned []netip.Prefix
+	d.scanRun = func(_ context.Context, target netip.Prefix, _ probe.Options, out chan<- scan.Event) error {
+		scanned = append(scanned, target)
+		out <- scan.Event{Kind: scan.EventDone, Progress: 1}
+		return nil
+	}
+	code, stdout, stderr := runCLI(d)
+	if code != 2 || len(scanned) != 0 || stdout != "" || !strings.Contains(stderr, "10.0.0.0/8") || !strings.Contains(stderr, "range too large") {
+		t.Fatalf("exit=%d scanned=%v stdout=%q stderr=%q", code, scanned, stdout, stderr)
+	}
+}
+
 func TestConfirmationRefusalExits2(t *testing.T) {
 	d := fakeDeps([]string{"192.168.1.0/24"})
 	code, _, stderr := runCLI(d, "--range", "203.0.113.0/24")
