@@ -20,11 +20,12 @@ type DialFunc func(ctx context.Context, ip netip.Addr, port int) bool
 
 // Alive reports whether ip responds on the LAN. DiscoveryPorts and any
 // additional selected ports are deduplicated and dialed concurrently,
-// bounded by lim; the first successful dial ends the
-// probe (foundVia "tcp") and cancels the remaining dials. If no port
-// answers, arp is consulted as a fallback (foundVia "arp"). A host with no
-// dial success and no ARP entry is reported (false, ""). Cancellation of
-// the caller's ctx aborts the probe promptly.
+// bounded by lim. A dial goroutine starts only after it acquires a slot, so
+// a long port list cannot park one goroutine per port. The first successful
+// dial ends the probe (foundVia "tcp") and cancels the remaining dials. If
+// no port answers, arp is consulted as a fallback (foundVia "arp"). A host
+// with no dial success and no ARP entry is reported (false, "").
+// Cancellation of the caller's ctx aborts the probe promptly.
 func Alive(ctx context.Context, ip netip.Addr, lim *probe.Limiter, dial DialFunc, arp func(netip.Addr) bool, additionalPorts ...int) (alive bool, foundVia string) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -39,19 +40,21 @@ func Alive(ctx context.Context, ip netip.Addr, lim *probe.Limiter, dial DialFunc
 			continue
 		}
 		seen[port] = true
-		wg.Add(1)
-		go func(port int) {
-			defer wg.Done()
-			if success.Load() {
+		if success.Load() || ctx.Err() != nil {
+			break
+		}
+		port := port
+		if err := lim.Go(ctx, &wg, func() {
+			if success.Load() || ctx.Err() != nil {
 				return
 			}
-			_ = lim.Do(ctx, func() {
-				if dial(ctx, ip, port) {
-					success.Store(true)
-					cancel() // release dials still blocked in peers
-				}
-			})
-		}(port)
+			if dial(ctx, ip, port) {
+				success.Store(true)
+				cancel() // release dials still blocked in peers
+			}
+		}); err != nil {
+			break
+		}
 	}
 	wg.Wait()
 

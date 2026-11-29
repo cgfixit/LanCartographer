@@ -96,6 +96,50 @@ func TestLimiterCancelWhileWaiting(t *testing.T) {
 	close(release)
 }
 
+// Go and Do share one budget. A Go that holds the only slot keeps a second
+// Go from running f, and cancellation unblocks that waiter. Releasing the
+// slot lets a later Do run.
+func TestLimiterGoSharesBudgetAndCancel(t *testing.T) {
+	l := NewLimiter(1)
+	release := make(chan struct{})
+	started := make(chan struct{})
+	var wg sync.WaitGroup
+	if err := l.Go(context.Background(), &wg, func() {
+		close(started)
+		<-release
+	}); err != nil {
+		t.Fatal(err)
+	}
+	<-started
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- l.Go(ctx, &wg, func() {
+			t.Error("f ran while the only slot was held")
+		})
+	}()
+	cancel()
+	select {
+	case err := <-done:
+		if err != context.Canceled {
+			t.Errorf("Go returned %v, want context.Canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("blocked Go did not return after context cancellation")
+	}
+
+	close(release)
+	wg.Wait()
+	ran := false
+	if err := l.Do(context.Background(), func() { ran = true }); err != nil {
+		t.Fatalf("Do after Go released the slot: %v", err)
+	}
+	if !ran {
+		t.Error("Do did not run after Go released the slot")
+	}
+}
+
 // A panic inside f must still release the slot (defer release), while the
 // panic itself propagates.
 func TestLimiterPanicReleasesSlot(t *testing.T) {
