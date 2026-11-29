@@ -2,7 +2,10 @@
 // hosts.
 package probe
 
-import "context"
+import (
+	"context"
+	"sync"
+)
 
 const (
 	// DefaultConcurrency is the dial concurrency used when the caller
@@ -36,6 +39,9 @@ func NewLimiter(n int) *Limiter {
 // duration of f. If ctx is cancelled while waiting for a slot, Do returns
 // ctx.Err() without running f. A panic in f still releases the slot and
 // propagates to the caller of Do.
+//
+// Do not call Do or Go from f: the slot is held until f returns, so a nested
+// acquire deadlocks once every slot is taken.
 func (l *Limiter) Do(ctx context.Context, f func()) error {
 	select {
 	case l.sem <- struct{}{}:
@@ -45,4 +51,34 @@ func (l *Limiter) Do(ctx context.Context, f func()) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+// Go runs f in a new goroutine once a concurrency slot is available, and
+// releases the slot when f returns. The caller blocks until that slot is
+// acquired or ctx is cancelled, so a loop over a port list keeps at most one
+// waiting goroutine plus one goroutine per in-flight dial. Pending
+// goroutines follow the dial budget, not the length of the port list.
+//
+// wg is incremented before the goroutine starts. The caller must Wait only
+// after Go has returned. A panic in f releases the slot, marks the WaitGroup
+// done, and then propagates inside the goroutine. Do not call Do or Go from f.
+func (l *Limiter) Go(ctx context.Context, wg *sync.WaitGroup, f func()) error {
+	select {
+	case l.sem <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	// The slot and a cancelled ctx can become ready together. Drop the slot
+	// without starting f so a port that has not dialed is not launched.
+	if err := ctx.Err(); err != nil {
+		<-l.sem
+		return err
+	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		defer func() { <-l.sem }()
+		f()
+	}()
+	return nil
 }

@@ -38,6 +38,10 @@ type Options struct {
 // dial cancelled in flight reports whatever the dialer observed — a
 // deadline/cancellation surfaces as model.PortTimeout, a refusal as
 // model.PortClosed, and other dial failures as model.PortUnconfirmed.
+//
+// Each dial goroutine is started only after it acquires a slot from lim, so
+// pending goroutines follow the dial budget rather than len(opts.Ports).
+// Duplicate ports are probed again; normalizing them is a separate change.
 func ScanHost(ctx context.Context, ip netip.Addr, opts Options, lim *Limiter, emit func(model.Port)) {
 	var wg sync.WaitGroup
 	var emitMu sync.Mutex
@@ -47,27 +51,35 @@ func ScanHost(ctx context.Context, ip netip.Addr, opts Options, lim *Limiter, em
 		if ctx.Err() != nil {
 			break
 		}
-		wg.Add(1)
-		go func(port int) {
-			defer wg.Done()
-			if err := lim.Do(ctx, func() {
-				p := scanPort(ctx, ip, port, opts)
-				emitMu.Lock()
-				emit(p)
-				emitMu.Unlock()
-			}); err != nil {
-				// Lost the slot race to ctx cancellation — skip this port.
+		port := port
+		if err := lim.Go(ctx, &wg, func() {
+			if ctx.Err() != nil {
 				return
 			}
-		}(port)
+			p := scanPort(ctx, ip, port, opts)
+			emitMu.Lock()
+			emit(p)
+			emitMu.Unlock()
+		}); err != nil {
+			// Lost the slot race to ctx cancellation — skip this port.
+			break
+		}
 	}
 	wg.Wait()
 }
 
+// connectPort is one TCP connect. Tests and benchmarks substitute it so
+// scheduling measurements open no sockets; production keeps dialTCP.
+var connectPort = dialTCP
+
+func dialTCP(ctx context.Context, ip netip.Addr, port int, timeout time.Duration) (net.Conn, error) {
+	d := net.Dialer{Timeout: timeout}
+	return d.DialContext(ctx, "tcp", netip.AddrPortFrom(ip, uint16(port)).String())
+}
+
 // scanPort performs one connect probe and classifies the result.
 func scanPort(ctx context.Context, ip netip.Addr, port int, opts Options) model.Port {
-	d := net.Dialer{Timeout: opts.ProbeTimeout}
-	conn, err := d.DialContext(ctx, "tcp", netip.AddrPortFrom(ip, uint16(port)).String())
+	conn, err := connectPort(ctx, ip, port, opts.ProbeTimeout)
 	if err != nil {
 		return model.Port{Number: port, State: dialFailureState(err)}
 	}
