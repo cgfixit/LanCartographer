@@ -60,15 +60,21 @@ const maxHostsInFlight = 64
 // before enumeration.
 const maxPrefixHostBits = 20
 
-// validateTarget rejects targets Run cannot safely sweep: non-IPv4 ranges
+// ValidateTarget rejects targets Run cannot safely sweep: non-IPv4 ranges
 // (IPv6 enumeration is unbounded and unsupported) and IPv4 prefixes broader
 // than a /12. An invalid (zero) prefix is allowed: it sweeps zero hosts,
-// preserving the empty-scan no-op.
-func validateTarget(target netip.Prefix) error {
+// preserving the empty-scan no-op. IPv4-mapped IPv6 prefixes are rejected
+// rather than rewritten, because the prefix length is an IPv6 bit count.
+// Callers that confirm, queue, or replace an inventory must check this
+// first; Run checks it again and emits nothing when it fails.
+func ValidateTarget(target netip.Prefix) error {
 	if !target.IsValid() {
 		return nil
 	}
 	if !target.Addr().Is4() {
+		if target.Addr().Is4In6() {
+			return fmt.Errorf("scan: only IPv4 ranges are supported, got %s; pass the IPv4 prefix instead of an IPv4-mapped IPv6 prefix", target)
+		}
 		return fmt.Errorf("scan: only IPv4 ranges are supported, got %s", target)
 	}
 	if hostBits := 32 - target.Bits(); hostBits > maxPrefixHostBits {
@@ -152,7 +158,7 @@ func Run(ctx context.Context, target netip.Prefix, opts probe.Options, out chan<
 }
 
 func run(ctx context.Context, target netip.Prefix, opts probe.Options, out chan<- Event, d deps) error {
-	if err := validateTarget(target); err != nil {
+	if err := ValidateTarget(target); err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {

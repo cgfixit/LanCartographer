@@ -447,8 +447,8 @@ func (u *ui) onThemeToggle() {
 	}
 }
 
-// onScan parses the subnet field and runs the confirmation gate before
-// starting the engine.
+// onScan parses the subnet field. startScan rejects an unsupported target
+// before the confirmation gate or any inventory replacement.
 func (u *ui) onScan() {
 	u.statusErr.SetText("")
 	p, err := netip.ParsePrefix(strings.TrimSpace(u.subnet.Text))
@@ -468,6 +468,13 @@ func (u *ui) onScan() {
 // without that approval must check the current interfaces again at dispatch.
 func (u *ui) startScan(target netip.Prefix, ports []int, confirmed bool) {
 	if u.scanning {
+		return
+	}
+	// Refuse before confirmation, Internet Quality queueing, or inventory
+	// replacement. A queued scan still rechecks authorization below, and
+	// Run repeats this check.
+	if err := scan.ValidateTarget(target); err != nil {
+		u.statusErr.SetText(err.Error())
 		return
 	}
 	if !confirmed && authz.NeedsConfirmation(target, u.refreshLocalSubnets()) {

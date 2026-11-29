@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -663,29 +664,36 @@ func TestRun_EmptyPrefixCancellation(t *testing.T) {
 
 func TestValidateTarget(t *testing.T) {
 	cases := []struct {
-		name    string
-		target  string
-		wantErr bool
+		name   string
+		target string
+		want   string
 	}{
-		{"ipv6 prefix rejected", "2001:db8::/64", true},
-		{"too large /8 rejected", "10.0.0.0/8", true},
-		{"boundary /12 allowed", "10.0.0.0/12", false},
-		{"typical /24 allowed", "192.168.1.0/24", false},
+		{"ipv6 prefix rejected", "2001:db8::/64", "only IPv4"},
+		{"ipv6 loopback rejected", "::1/128", "only IPv4"},
+		{"ipv4-mapped rejected", "::ffff:10.0.0.0/120", "IPv4-mapped"},
+		{"too large /8 rejected", "10.0.0.0/8", "range too large"},
+		{"loopback /8 rejected", "127.0.0.0/8", "/12"},
+		{"boundary /12 allowed", "10.0.0.0/12", ""},
+		{"typical /24 allowed", "192.168.1.0/24", ""},
+		{"loopback host allowed", "127.0.0.1/32", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := validateTarget(netip.MustParsePrefix(tc.target))
-			if tc.wantErr && err == nil {
-				t.Fatalf("validateTarget(%s) = nil, want error", tc.target)
+			err := ValidateTarget(netip.MustParsePrefix(tc.target))
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("ValidateTarget(%s) = %v, want nil", tc.target, err)
+				}
+				return
 			}
-			if !tc.wantErr && err != nil {
-				t.Fatalf("validateTarget(%s) = %v, want nil", tc.target, err)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("ValidateTarget(%s) = %v, want %q", tc.target, err, tc.want)
 			}
 		})
 	}
 	// A zero prefix stays a clean no-op (existing empty-scan behavior).
-	if err := validateTarget(netip.Prefix{}); err != nil {
-		t.Errorf("validateTarget(zero) = %v, want nil", err)
+	if err := ValidateTarget(netip.Prefix{}); err != nil {
+		t.Errorf("ValidateTarget(zero) = %v, want nil", err)
 	}
 }
 
