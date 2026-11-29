@@ -338,16 +338,20 @@ The walk below is the actual call chain in the code, starting at
 1. **Target selection.** The GUI asks `internal/discover` for your local
    usable subnets through Windows `GetAdaptersAddresses` or macOS
    `net.Interfaces()`, filtering virtual adapters and masking addresses to
-   their on-link prefixes. **Scan** refreshes the suggestions and checks the
-   range you entered against the current interfaces. If discovery fails, every
-   range needs confirmation. The CLI uses `--range` or all discovered local
-   physical subnets when omitted.
+   their on-link prefixes. **Scan** calls `scan.ValidateTarget` before
+   confirmation, an Internet Quality queue, or inventory replacement. IPv6,
+   an IPv4-mapped prefix, and anything broader than a `/12` show a status
+   error and leave the table, selection, session, and measurement in place.
+   A supported range is then checked against the current interfaces; if
+   discovery fails, confirmation is required. The CLI validates `--range` or
+   every discovered subnet the same way before `--i-am-authorized`, and exits
+   2 with nothing scanned.
 
 2. **Address expansion.** `discover.HostsIn` enumerates every usable host
    address in the prefix — for a `/24`, the 254 addresses between the network
-   and broadcast addresses. The engine rejects IPv6 and anything broader than
-   a `/12` before this step, so a typo can't materialize a billion-address
-   list and OOM your own machine.
+   and broadcast addresses. `scan.Run` rejects the same targets again before
+   this step, does not rewrite an IPv4-mapped prefix, and emits no events, so
+   a typo can't materialize a billion-address list.
 
 3. **Worker pool.** The addresses are pushed onto a `jobs` channel (a
    queue with blocking handoff), and **64 goroutines** consume them — a
@@ -441,8 +445,9 @@ on the UI thread; keep worker code behind that boundary.
 
 **The rate limiter is a semaphore.** `internal/probe/limiter.go` implements a
 `Limiter` as a buffered channel of size *n* — think `SemaphoreSlim(n, n)`.
-To run work you "park" a token (`l.sem <- struct{}{}`), do the dial, then
-release it. The whole scan shares one limiter, created in `scan.Run`, for
+`Limiter.Go` acquires a slot before the goroutine starts, so pending
+work follows the dial budget rather than the port list. The whole scan
+shares one limiter, created in `scan.Run`, for
 discovery and selected-port work across the host workers:
 
 ```go
@@ -519,8 +524,9 @@ review it hard.
   subnets, not RFC 1918 private space, or broader than a `/22`. It's an OR,
   not an AND — any suspicious property triggers the gate. The GUI shows the
   notice in a confirmation dialog; the CLI requires `--i-am-authorized`.
-  Refuse, and nothing is scanned at all (the CLI checks every target before
-  the first packet).
+  IPv6, IPv4-mapped, and broader-than-`/12` ranges are refused before that
+  question. Declining confirmation scans nothing (the CLI checks every target
+  before the first packet).
 - **Shares use existing access.** Enumeration uses the current Windows token
   or macOS SMB session. The app does not collect or store passwords; Finder or
   Explorer handles authentication when opening a share. An access-denied
