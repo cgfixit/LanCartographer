@@ -168,17 +168,18 @@ func (u *ui) launch(argv []string) {
 }
 
 // confirmWOL gates Wake-on-LAN behind a dialog restating the authorization
-// notice plus the target MAC and broadcast address. OFF by default.
+// notice plus the target MAC and broadcast address. OFF by default. The
+// address comes from the current interfaces, not the last scanned range, so
+// a favorite from another network is not sent to an unrelated subnet, and
+// the packet goes exactly where the dialog says.
 func (u *ui) confirmWOL(h model.Host) {
-	broadcast := "255.255.255.255:9"
-	if u.lastPrefix.IsValid() {
-		broadcast = broadcastAddr(u.lastPrefix)
-	}
+	local, _ := u.deps.localSubnets(false) // on error, limited broadcast only
+	broadcast := wolBroadcast(h.IP, local)
 	dialog.ShowConfirm("Wake-on-LAN",
 		authz.Notice+"\n\nSend a magic packet to "+h.MAC+" via "+broadcast+"?",
 		func(ok bool) {
 			if ok {
-				u.sendWOL(h)
+				u.sendWOL(h, broadcast)
 			}
 		}, u.win)
 }

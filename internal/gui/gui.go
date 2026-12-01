@@ -116,7 +116,7 @@ type ui struct {
 	sortCol int
 	sortAsc bool
 
-	// last scanned prefix, for WOL broadcast derivation
+	// last scanned prefix, for the empty-table and scanning hints
 	lastPrefix netip.Prefix
 
 	selectedIP string
@@ -751,9 +751,9 @@ func (u *ui) showSelectedHost() {
 	u.showHost(h)
 }
 
-// sendWOL fires one magic packet at the host on a goroutine, bounded by a
-// 3s context; errors land in the status bar.
-func (u *ui) sendWOL(h model.Host) {
+// sendWOL fires one magic packet for the host at broadcast on a goroutine,
+// bounded by a 3s context; errors land in the status bar.
+func (u *ui) sendWOL(h model.Host, broadcast string) {
 	mac, err := parseMAC(h.MAC)
 	if err != nil {
 		return
@@ -761,10 +761,6 @@ func (u *ui) sendWOL(h model.Host) {
 	pkt, err := wol.MagicPacket(mac)
 	if err != nil {
 		return
-	}
-	broadcast := "255.255.255.255:9"
-	if u.lastPrefix.IsValid() {
-		broadcast = broadcastAddr(u.lastPrefix)
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
