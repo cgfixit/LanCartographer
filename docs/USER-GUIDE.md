@@ -21,8 +21,11 @@ evidence. For CLI flags and examples, see the [CLI reference](../README.md#cli-r
    [Check Service](#check-a-service) without contacting anything. Closed,
    unanswered and unconfirmed ports are summarized below them. A dim `—`
    means the scan did not learn that value. Right-click for available Browser, Finder/Explorer,
-   Ping and Wake-on-LAN actions; Remote Desktop is Windows-only. These actions
-   are explicit and may cause network traffic or open another application.
+   Ping and Wake-on-LAN actions; Remote Desktop is Windows-only. Wake-on-LAN
+   names its destination before sending: the broadcast address of this
+   computer's subnet that contains the host, or `255.255.255.255` when none
+   does. These actions are explicit and may cause network traffic or open
+   another application.
    The status bar shows `Ready`, `Scanning · 3s`, the duration of a finished
    scan, or `Stopped · 2s`; the progress bar appears only while scanning.
 3. Use **File → Export…** for a raw inventory in CSV or JSON. Enter an absolute
