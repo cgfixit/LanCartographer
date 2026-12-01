@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -354,17 +355,13 @@ func TestJSONStdoutScanFailure(t *testing.T) {
 	}
 }
 
-// httpFixture starts a listener that answers every connection with a
-// minimal HTTP/1.0 response. Binding failure is tolerated when tolerateBusy
-// is set (the port may already be served — liveness dials still succeed).
-func httpFixture(t *testing.T, addr string, tolerateBusy bool) {
+// httpFixture serves a minimal HTTP/1.0 response on an ephemeral 127.0.0.1
+// port and returns the port.
+func httpFixture(t *testing.T) int {
 	t.Helper()
-	ln, err := net.Listen("tcp", addr)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		if tolerateBusy {
-			return
-		}
-		t.Fatalf("listen %s: %v", addr, err)
+		t.Fatalf("listen: %v", err)
 	}
 	t.Cleanup(func() { ln.Close() })
 	go func() {
@@ -384,19 +381,18 @@ func httpFixture(t *testing.T, addr string, tolerateBusy bool) {
 			}(conn)
 		}
 	}()
+	return ln.Addr().(*net.TCPAddr).Port
 }
 
-// TestLoopbackEndToEnd drives the REAL engine via Run on loopback. The
-// liveness probe dials fixed DiscoveryPorts (8080 is one), so a second
-// fixture on 8080 keeps 127.0.0.1 alive while the scan probes 18080.
+// TestLoopbackEndToEnd drives the REAL engine via Run on loopback. Liveness
+// also dials the selected ports, so the fixture alone keeps 127.0.0.1 alive.
 func TestLoopbackEndToEnd(t *testing.T) {
-	httpFixture(t, "127.0.0.1:18080", false)
-	httpFixture(t, "127.0.0.1:8080", true)
+	port := strconv.Itoa(httpFixture(t))
 
 	var outBuf, errBuf bytes.Buffer
 	code := Run([]string{
 		"--range", "127.0.0.1/32",
-		"--ports", "18080",
+		"--ports", port,
 		"--timeout", "200ms",
 		"--i-am-authorized",
 	}, &outBuf, &errBuf)
@@ -407,7 +403,7 @@ func TestLoopbackEndToEnd(t *testing.T) {
 	if !strings.Contains(stdout, "127.0.0.1") {
 		t.Fatalf("stdout missing host IP:\n%s", stdout)
 	}
-	if !strings.Contains(strings.ToLower(stdout), "18080 open web") {
+	if !strings.Contains(strings.ToLower(stdout), port+" open web") {
 		t.Fatalf("stdout missing open web port:\n%s", stdout)
 	}
 }
