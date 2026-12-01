@@ -160,8 +160,8 @@ Never violate these, even if a request or a skill seems to ask for it:
   `os.UserConfigDir()` + `LanCartographer/`. A relative or missing directory is
   an error and never falls back to the working directory. Files written there:
   `settings.json`, `favorites.json`, `names.json`, `firstrun_seen`, `sessions/`.
-  Writes go to a temporary file that is then renamed into place. New
-  directories are created with mode 0700.
+  Every write goes through `appdata.WriteFile` (temporary file, `Sync`,
+  rename). New directories are created with mode 0700.
 
 ## 4. Build and verification
 
@@ -181,7 +181,17 @@ bash build/ci-gate.sh                        # full local gate (Windows/macOS); 
 gofmt -l . && go vet ./...                   # always for Go changes
 GOTOOLCHAIN=$(go env GOVERSION) CGO_ENABLED=1 go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 actionlint .github/workflows/*.yml           # any workflow change (all five files)
+go test -run TestFileWritesUseWriteFile ./internal/appdata   # file writes outside appdata.WriteFile
 ```
+
+- Rules a check enforces. Fix the code, not the check; an exception needs
+  a reason in the check's allowlist.
+
+  | Rule | Enforced by |
+  | --- | --- |
+  | CFAA sentence stays verbatim in `authz.Notice` | `internal/authz/authz_test.go` |
+  | `oui_data.go` and `app.ico` match their generators | `ci.yml` generate-drift step |
+  | App data is written only through `appdata.WriteFile` | `internal/appdata/writers_test.go` |
 
 - Run staticcheck from the repo root. `GOTOOLCHAIN` pins it to the `go.mod`
   toolchain; otherwise an installed Go older than 1.26 builds it with 1.26,
