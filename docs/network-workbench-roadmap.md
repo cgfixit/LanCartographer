@@ -50,6 +50,8 @@ the service. The comparison above uses product documentation.
 
 ### 0. Qualify the baseline and socket source
 
+**Status:** the packaged app reads one manual `lsof` snapshot ([Connections record](verification/connections-2026-11-20.md)). Periodic sampling is not implemented.
+
 - Keep the [saved-session acceptance record](verification/session-size-limits-2026-11-20.md)
   distinct from socket qualification. Record the actual package, platform,
   visibility limits, fixture and results. Keep baseline
@@ -79,10 +81,10 @@ in the UI.
 
 ### 1. Ship the macOS Connections window
 
-**Tools → Connections…** opens a modeless window. **Refresh** reads one
-bounded snapshot, and **Stop** cancels the helper. The table shows process,
-PID, protocol, numeric endpoints and TCP state. **Listening**, **Connected**,
-**UDP**, and the text filter work on the sample already in memory.
+**Shipped.** **Tools → Connections…** opens a modeless window.
+**Refresh** reads one bounded snapshot, and **Stop** cancels the helper.
+The table shows process, PID, protocol, numeric endpoints and TCP state.
+**Listening**, **Connected**, **UDP**, and the text filter work on the sample already in memory.
 
 Periodic sampling and change highlighting remain follow-ups. Short-lived
 sockets can disappear between samples. A reused PID or socket tuple can
@@ -94,6 +96,8 @@ filtering, selection, narrow/light/dark rendering, concurrent scan interaction,
 and that a close or pause during collection leaves no polling or child process.
 
 ### 2. Link Connections to inventory and add focused tools
+
+**Shipped:** the inventory link, Route & DNS, and Check Service.
 
 - **Show in inventory** selects an exact numeric IPv4 peer in the current
   completed scan and shows its scope and finish time. **Filter connections
@@ -166,7 +170,7 @@ commands, installer, privileged helper, persistent monitoring daemon, runtime
 downloads or telemetry. Treat process names, tool output and advertised names
 as untrusted display text. Keep identifiers out of default reports and make
 export explicit. Preserve the existing worker/dial budgets, cancellation,
-TLS verification, one-second/32-KiB HTTP bounds and no redirects.
+TLS verification, the one-second timeout, the 32 KiB HTTP body cap, and no redirects.
 
 Keep [#22](https://github.com/cgfixit/LanCartographer/issues/22) as the wider
 roadmap. Make each implementation phase a separately reviewable change with
@@ -205,9 +209,9 @@ The five additions are differentiated combinations for this application. None is
 
 ### Current source baseline
 
-The current main commit is the merge of PR #94, "Add CLI inventory expectations", dated 2026-11-25. The repository uses Go 1.27.4 and Fyne 2.8.2. It supports macOS 14 or later and Windows 10/11, with a shared GUI and CLI inventory engine.
+The 2026-11-26 review used `3181efb` (PR #94). These status lines were checked again against `main` at `3a973983`. The module still requires Go 1.27.4 and Fyne 2.8.2. The app still targets macOS 14 or later and Windows 10/11.
 
-Source facts below come from the named files at that commit. Existing verification records are cited as records, not rerun here.
+Source facts below were rechecked only where this update changes them. Older verification records stay records of those runs.
 
 ### Verification limits
 
@@ -225,7 +229,7 @@ This review read source, issue bodies and comments, the earlier consolidated dra
 | Same device across an address change, #82 | PR #85 merged 2026-11-20. `internal/session/compare.go` pairs a moved device only through a unique, universally administered MAC and still compares its ports. | Shipped. Remove from open work. |
 | Certificate expiry on scanned TLS ports, #84 | PR #86 merged 2026-11-20. `model.Port` carries expiry and trust observations; session validation and comparison cover them. | Shipped. Remove from open work. |
 | CLI inventory expectations, #83 | PR #94 merged 2026-11-25. `internal/cli/expectations.go` implements strict version-1 expectations, and `docs/verification/cli-expectations-2026-11-25.md` records verification. | Shipped. Keep only the separate one-shot service check as future work. |
-| macOS SMB names containing spaces, audit finding #89-2 | PR #93 merged 2026-11-25. The latest #89 comment still calls #93 a draft, but main contains the merge. | Shipped. Refresh the issue status when the owner next edits it. |
+| macOS SMB names containing spaces, audit finding #89-2 | PR #93 is on main. The parser keeps spaced share names. | Shipped. |
 
 ## What exists today
 
@@ -248,7 +252,7 @@ The main constraints are visible in [`internal/scan/engine.go`](https://github.c
 | [#22](https://github.com/cgfixit/LanCartographer/issues/22), product roadmap | Open. Its shipped list and owner decisions remain useful, but its open list still contains shipped #82, #83 and #84. | Product direction, phases 3 through 5, later identity/import decisions, and the new candidate gates. |
 | [#40](https://github.com/cgfixit/LanCartographer/issues/40), macOS diagnostics wave 2 | Open. Wi-Fi Link shipped through CoreWLAN. The owner rejected a native Cloudflare speed client, dropped nearby-channel counts and timed Wi-Fi sampling, and kept Path Trace. | Phase 1, in the owner-approved order. |
 | [#80](https://github.com/cgfixit/LanCartographer/issues/80), native Windows acceptance | Open. Windows 10 full matrix and Windows 11 smoke gate the first `v*` tag. Version strings disagree. | Phase 2 and the release decision. |
-| [#89](https://github.com/cgfixit/LanCartographer/issues/89), 23-finding audit | Open. Findings 1, 2, 3, 4 and 13 are resolved on main. Eighteen findings remain to verify or disposition. | Phase 0, with finding 22 coordinated with phase 2. |
+| [#89](https://github.com/cgfixit/LanCartographer/issues/89), 23-finding audit | Open. Findings 1, 2, 3, 4, 5, 10, and 13 are resolved on main. Sixteen findings remain. | Phase 0, with finding 22 coordinated with phase 2. |
 | [#90](https://github.com/cgfixit/LanCartographer/issues/90), audit remediation plan | Open. It contains research, PR grouping and decisions D1 through D10. Only D2 is clearly evidenced as an owner choice acted on by #92. | Phase 0 implementation detail and pending decisions. |
 | [`docs/network-workbench-roadmap.md`](https://github.com/cgfixit/LanCartographer/blob/3181efb508d75dac65c48dc254b7aba8dec5c985/docs/network-workbench-roadmap.md) | Phases 0 through 2 describe shipped work. Phase 3 still needs Windows Connections, while other Windows diagnostics need separate admission. Phase 4 remains task-gated. Periodic Connections sampling and change highlighting are still unimplemented follow-ups. | Shipped-work removal, phases 3 through 5, and the deferred-boundary list. |
 
@@ -304,18 +308,18 @@ First update stale planning material in a documentation-only change:
 
 - Replace the old roadmap with this consolidated structure after owner review.
 - Mark #82, #83 and #84 shipped in #22.
-- Add #89 and #90 to the open-work list in `AGENTS.md`, which currently names only #22, #40 and #80.
-- Refresh #89 so PR #93 is no longer described as a draft.
+- `AGENTS.md` now names #89, #90, #95, and #102 with #22, #40, and #80.
+- PR #93 is on main. Early #89 comments still call that PR a draft.
 - Preserve dated research and verification records. Do not rewrite old records to make them look current.
 
-Then disposition the eighteen remaining audit findings. These are not eighteen confirmed defects. Some need reproduction, some need an owner decision, and some are cleanup proposals.
+Then disposition the sixteen remaining audit findings. These are not sixteen confirmed defects. Some need reproduction, some need an owner decision, and some are cleanup proposals.
 
 | Cluster | Findings | Required outcome |
 |---|---|---|
-| macOS ARP and SMB behavior | 7, 8 | Qualify numeric ARP lookup and SMB no-prompt behavior on a Mac. Record coverage, timing and error mapping. Keep the timeout and prompt effects unconfirmed until reproduced. |
-| Table selection and live status | 5, 6, 14 | Exercise same-cell selection after sorting, trailing table repaint and stale scan status in native GUI evidence. |
-| Probe behavior | 9, 18 | Decide repeated-port semantics. If adding a 32 KiB inventory response-header cap, measure it and call out the new limit. |
-| Local gate and CI | 10, 11, 21 | Prove local gate failures cannot pass silently. Decide the published-build cache policy and either cover macOS with `govulncheck` or document the accepted gap. |
+| macOS ARP and SMB behavior | 7, 8 | The helper is `arp -n <address>` with a 2 s cap. macOS 27 can still withhold cache entries. `smbutil view` does not pass `-N`. |
+| Table selection and live status | 6, 14 | Finding 5 is fixed: the highlight follows the host after a sort. Trailing repaint and a stale "Scanning" status remain. |
+| Probe behavior | 9, 18 | Decide repeated-port semantics. Inventory HTTP reads a 32 KiB body and does not cap response headers. A header cap needs a measurement and a callout. |
+| Local gate and CI | 11, 21 | Finding 10 is fixed: `build/ci-gate.sh` returns formatter and generator failures. Decide the published-build cache policy, and either run `govulncheck` on macOS or document the gap. |
 | Desktop actions and shutdown | 12, 15, 16, 17 | Decide whether to delete dead macOS elevation code. Verify Wake-on-LAN destination selection, helper reaping and bounded shutdown during a scan. |
 | Persistence hygiene | 19, 20 | State durability guarantees and decide whether saving prunes expired name-cache entries. |
 | Version and cleanup | 22, 23 | Resolve the version source in phase 2. Record a disposition for every small cleanup in finding 23. |
@@ -493,7 +497,7 @@ The following decisions remain open unless a merged implementation or quoted own
 | #90 D6, inventory HTTP header cap | Open. | Add 32 KiB only with fixture evidence, a PR callout and documentation of the measured limit. |
 | #90 D7, macOS ARP/SMB evidence | Partially advanced by the #93 SMB fixture, not settled for all findings. | Capture owned, redacted ARP and SMB no-prompt evidence before claiming runtime fixes. |
 | #90 D8, version source | Open. | Choose one tag-driven or checked-in source before the first tag. |
-| #90 D9, ARP implementation | Open. | Start with numeric targeted lookup. A native route-table reader needs its own measured spike. |
+| #90 D9, ARP implementation | The macOS helper is `arp -n <address>`. macOS 27 can still omit MACs. | A native route-table reader still needs its own measured spike. |
 | #90 D10, expired name-cache entries | Open. | Prefer pruning on save if the privacy-positive behavior is acceptable. |
 | #80 first tag and old-session compatibility | Open. | Decide after native Windows acceptance. State the comparison consequence in release notes. |
 | #22 one-shot service-check CLI semantics and real-use gate | Open. | Record one real operator use and native evidence on both OSes before implementation. |
@@ -561,7 +565,7 @@ Sources were checked on 2026-11-26 unless a date is stated. They support capabil
 
 ## Final review notes
 
-This roadmap deliberately removes shipped #82, #83 and #84 from future work and corrects the audit count to five resolved and eighteen remaining. It restores reversible identity links and bounded Connections refresh as task-gated options from #22 and the repository roadmap. It leaves capture-file viewing, repeated Path Trace runs and other Windows diagnostic ports unapproved. It does not convert plausible audit findings into confirmed runtime defects.
+This roadmap deliberately removes shipped #82, #83 and #84 from future work. Against `main` at `3a973983`, seven audit findings are resolved and sixteen remain. It restores reversible identity links and bounded Connections refresh as task-gated options from #22 and the repository roadmap. It leaves capture-file viewing, repeated Path Trace runs and other Windows diagnostic ports unapproved. It does not convert plausible audit findings into confirmed runtime defects.
 
 The new workflows do not require changing session schema 1. They do not authorize new background behavior, privileged macOS components, direct Cloudflare credentials or broad reconnaissance. External-exposure review begins with local evidence import and narrowly confirmed retests. Local integrity reports changes, not maliciousness.
 

@@ -19,6 +19,8 @@ now live in [`build/`](../build), and the README images in
 | Record | Coverage |
 | --- | --- |
 | [CLI scan arguments, 2026-11-28](verification/cli-scan-arguments-2026-11-28.md) | Invalid targets and stray arguments, loopback connection counts, and native inventory |
+| [CLI JSON stdout, 2026-11-13](verification/cli-json-stdout-2026-11-13.md) | Packaged `--json -` writes only the inventory array to stdout; a refusal writes nothing |
+| [Developer service ports, 2026-11-13](verification/developer-ports-2026-11-13.md) | Custom port list, rejected input, and Browser on a detected web port |
 | [Targeted macOS ARP lookup, 2026-11-28](verification/targeted-arp-2026-11-28.md) | Owned cache hit and miss timings, packaged macOS 26 CLI comparison, and macOS 27 visibility limits |
 | [GUI subnet authorization, 2026-11-24](verification/gui-subnet-scope-2026-11-24.md) | Network changes and failed discovery in the GUI test driver, plus packaged macOS scan and service confirmations on loopback |
 | [Scan bounds, 2026-11-21](verification/scan-bounds-2026-11-21.md) | CLI rejects a zero or negative `--timeout` on a loopback fixture; Stop skips name and MAC lookups (focused test fails on `main`, passes here); Stop timing in the native app not measured |
@@ -52,7 +54,7 @@ now live in [`build/`](../build), and the README images in
 ## Pending work
 
 - [#22: roadmap](https://github.com/cgfixit/LanCartographer/issues/22), including first-slice progress and later proposals.
-- [Network workbench plan](network-workbench-roadmap.md): macOS Connections, Route & DNS, Check Service and subsequent diagnostics.
+- [Network workbench plan](network-workbench-roadmap.md): macOS Connections, Route & DNS, and Check Service are shipped. Windows Connections and later diagnostics are not.
 - [#40](https://github.com/cgfixit/LanCartographer/issues/40): the second wave of macOS diagnostics.
 - [#80](https://github.com/cgfixit/LanCartographer/issues/80): native Windows 10/11 desktop acceptance, due before the first `v*` tag.
 

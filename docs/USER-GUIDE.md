@@ -378,7 +378,8 @@ The walk below is the actual call chain in the code, starting at
    the port list with a TCP connect. The GUI and CLI share 15 defaults from
    `probe.DefaultPortsCSV`. `net.Dialer.DialContext` is the Go equivalent of
    `socket.create_connection()` with a timeout. Each result is classified
-   `open`, `closed`, or `timeout` (`internal/model/model.go`). The per-dial
+   `open`, `closed` (connection refused), `timeout`, or `unconfirmed` (another
+   dial failure) in `internal/model/model.go`. The per-dial
    budget is 800 ms by default (the CLI's `--timeout` sets a 400 ms
    liveness budget; the probe budget is 2×).
 
@@ -386,10 +387,10 @@ The walk below is the actual call chain in the code, starting at
    (`internal/probe/classify.go`): 445 → `smb`, 3389 → `rdp`, and so on. If
    the label is `Web`, known web ports receive HTTP/HTTPS title enrichment
    (HTTPS on 443/8443). An `unknown` port receives an HTTP `GET /` and can
-   be promoted to `Web`. Requests have a one-second/32-KiB cap, no redirects
-   and verified TLS; titles are capped at 80 runes. On 443/8443 the same
-   handshake also yields the certificate's expiry. Most LAN devices fail
-   verification, so that date is then read from the failed handshake and
+   be promoted to `Web`. Requests have a one-second timeout and a 32 KiB body
+   cap, no redirects, and verified TLS; titles are capped at 80 runes.
+   On 443/8443 the same handshake also yields the certificate's expiry.
+   Most LAN devices fail verification, so that date is then read from the failed handshake and
    shown as **not trusted**: a claim by the device, not a checked fact. Failure to obtain a title
    does not change an open port to closed.
 
