@@ -136,7 +136,8 @@ Never violate these, even if a request or a skill seems to ask for it:
   `lan-diagnostic`). There is no `.claude/skills/` directory, so do not
   reference one.
 - Open work lives in GitHub issues (#22 roadmap, #40 macOS diagnostics
-  wave 2, #80 Windows acceptance); refresh their state first.
+  wave 2, #80 Windows acceptance, #89 audit, #90 remediation decisions,
+  #95 workbench plan, #102 maintainability audit); refresh their state first.
 
 ## 3. Execution and ownership
 

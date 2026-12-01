@@ -40,6 +40,7 @@ evidence. For CLI flags and examples, see the [CLI reference](../README.md#cli-r
 ### Choose ports for a development service
 
 Enter comma-separated port numbers, such as `3000,5432,8080`.
+A repeated number is kept once, where it first appears.
 **Default ports** restores the standard list. Invalid input keeps the previous
 inventory visible. The choice lasts for the current app run.
 
@@ -377,11 +378,14 @@ The walk below is the actual call chain in the code, starting at
    No liveness answer → the worker moves on; the address is not reported.
    This does not establish that a device is powered off.
 
-5. **Port probe.** For each live host, `probe.ScanHost` dials every port in
-   the port list with a TCP connect. The GUI and CLI share 15 defaults from
+5. **Port probe.** For each live host, `probe.ScanHost` dials the parsed
+   port list with a TCP connect. A repeat is omitted after its first
+   occurrence, so the engine and the saved session share one plan. The GUI
+   and CLI share 15 defaults from
    `probe.DefaultPortsCSV`. `net.Dialer.DialContext` is the Go equivalent of
    `socket.create_connection()` with a timeout. Each result is classified
-   `open`, `closed`, or `timeout` (`internal/model/model.go`). The per-dial
+   `open`, `closed` (connection refused), `timeout`, or `unconfirmed` (another
+   dial failure) in `internal/model/model.go`. The per-dial
    budget is 800 ms by default (the CLI's `--timeout` sets a 400 ms
    liveness budget; the probe budget is 2×).
 
@@ -389,10 +393,10 @@ The walk below is the actual call chain in the code, starting at
    (`internal/probe/classify.go`): 445 → `smb`, 3389 → `rdp`, and so on. If
    the label is `Web`, known web ports receive HTTP/HTTPS title enrichment
    (HTTPS on 443/8443). An `unknown` port receives an HTTP `GET /` and can
-   be promoted to `Web`. Requests have a one-second/32-KiB cap, no redirects
-   and verified TLS; titles are capped at 80 runes. On 443/8443 the same
-   handshake also yields the certificate's expiry. Most LAN devices fail
-   verification, so that date is then read from the failed handshake and
+   be promoted to `Web`. Requests have a one-second timeout and a 32 KiB cap
+   on headers and on the body, no redirects, and verified TLS; titles are capped at 80 runes.
+   On 443/8443 the same handshake also yields the certificate's expiry.
+   Most LAN devices fail verification, so that date is then read from the failed handshake and
    shown as **not trusted**: a claim by the device, not a checked fact. Failure to obtain a title
    does not change an open port to closed.
 
