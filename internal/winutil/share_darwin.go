@@ -10,13 +10,13 @@ import (
 )
 
 // NetShareEnum enumerates the shares advertised by the host at ip via
-// `smbutil view //ip` with a five-second timeout. The current user session
-// is used as-is. An authentication failure maps to ErrAccessDenied.
-// Other failures include the tool's own message.
+// `smbutil view -N //ip` with a five-second timeout. -N uses the current
+// session and does not prompt. An authentication failure maps to
+// ErrAccessDenied. Other failures include the tool's own message.
 func NetShareEnum(ctx context.Context, ip string) ([]ShareInfo1, error) {
 	ctx, cancel := context.WithTimeout(ctx, shareEnumTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "smbutil", "view", "//"+ip).CombinedOutput()
+	out, err := exec.CommandContext(ctx, "smbutil", smbutilViewArgs(ip)...).CombinedOutput()
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

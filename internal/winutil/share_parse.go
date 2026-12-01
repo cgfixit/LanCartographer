@@ -16,6 +16,12 @@ const (
 	smbTypeSpecial = 0x80000000 // STYPE_SPECIAL: hidden admin share
 )
 
+// smbutilViewArgs is the argv for one share listing. -N keeps smbutil from
+// asking for a password on the terminal during a CLI scan.
+func smbutilViewArgs(ip string) []string {
+	return []string{"view", "-N", "//" + ip}
+}
+
 // smbutil prints the type left-aligned in an eight-byte field.
 var smbViewTypeField = regexp.MustCompile(`(?i)Disk {4}|Printer |IPC {5}|Pipe {4}|Comm {4}|Device {2}|Unknown `)
 
