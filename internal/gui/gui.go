@@ -420,9 +420,7 @@ func (u *ui) maybeFirstRun() {
 		d.Hide()
 		err := pathErr
 		if err == nil {
-			if err = os.MkdirAll(filepath.Dir(p), 0o700); err == nil {
-				err = os.WriteFile(p, []byte(time.Now().Format(time.RFC3339)), 0o600)
-			}
+			err = appdata.WriteFile(p, []byte(time.Now().Format(time.RFC3339)))
 		}
 		if err != nil {
 			dialog.ShowError(fmt.Errorf("could not record that you saw this notice, so it will show again next launch: %w", err), u.win)

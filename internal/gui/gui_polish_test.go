@@ -212,3 +212,16 @@ func TestNoMapPlaceholder(t *testing.T) {
 		t.Fatal("map placeholder copy is still in the window")
 	}
 }
+
+// TestScanningHintNamesScannedRange covers editing the subnet field while a
+// scan runs: the hint keeps naming the range actually being scanned.
+func TestScanningHintNamesScannedRange(t *testing.T) {
+	u := newTestUI(t)
+	u.scanning = true
+	u.lastPrefix = netip.MustParsePrefix("192.168.1.0/24")
+	u.subnet.SetText("10.9.9.0/24")
+	u.updateEmptyHint()
+	if want := "Scanning 192.168.1.0/24…"; u.emptyTitle.Text != want {
+		t.Fatalf("scanning hint = %q, want %q", u.emptyTitle.Text, want)
+	}
+}
