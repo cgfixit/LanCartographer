@@ -638,8 +638,8 @@ the checked-in Windows resource must be moved aside and restored.
 Hosted [CI](../.github/workflows/ci.yml) runs the broad Windows and native
 arm64/Intel macOS build, vet and race checks, plus packaged CLI smoke checks on
 macOS; `bash build/ci-gate.sh` runs the same gate locally on Windows or macOS.
-[Static checks](../.github/workflows/static-checks.yml) add govulncheck,
-actionlint and zizmor on every PR and weekly. A cross-compile or packaged CLI pass does not verify native GUI behavior.
+[Static checks](../.github/workflows/static-checks.yml) add govulncheck
+(Windows and macOS), staticcheck, actionlint and zizmor on every PR and weekly. A cross-compile or packaged CLI pass does not verify native GUI behavior.
 For dependency/toolchain updates, follow
 [dependency maintenance](../CONTRIBUTING.md#dependency-maintenance) and record
 new results against the actual rebuilt artifact.
