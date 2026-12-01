@@ -9,8 +9,8 @@ Per-user data is not inside the binary. Leave this directory in place when you u
 - Windows: `%AppData%\LanCartographer\`
 - macOS: `~/Library/Application Support/LanCartographer/`
 
-That directory holds `settings.json`, `favorites.json`, `names.json`,
-`firstrun_seen`, and the default `sessions/` folder for explicitly saved sessions
+That directory holds `settings.json`, `favorites.json`, `names.json`
+(hostnames seen in the last 30 days), `firstrun_seen`, and the default `sessions/` folder for explicitly saved sessions
 and evidence reports. An absolute `APPDATA` value overrides the location. The
 app does not write this data into its working directory. If it cannot write
 `firstrun_seen` there, it says so after you acknowledge the authorization

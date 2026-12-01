@@ -19,6 +19,9 @@ const (
 	httpProbeTimeout = time.Second
 	// httpBodyCap hard-caps the response body read for title extraction.
 	httpBodyCap = 32 << 10
+	// httpHeaderCap bounds the status line and headers, matching Check
+	// Service. A zero http.Transport would otherwise accept 10 MiB.
+	httpHeaderCap = 32 << 10
 	// httpTitleMaxLen is the maximum title length in runes.
 	httpTitleMaxLen = 80
 )
@@ -35,11 +38,11 @@ type leafCert struct {
 }
 
 // httpGet requests / once with a one-second timeout and reads at most 32 KiB
-// of the body for a title. Redirects return the original response. On a TLS
+// of headers and 32 KiB of the body for a title. Redirects return the original response. On a TLS
 // verification failure the leaf certificate comes from the handshake error.
 func httpGet(ctx context.Context, ip netip.Addr, port int, https bool) (status int, title string, cert *leafCert, err error) {
 	scheme := "http"
-	transport := &http.Transport{}
+	transport := &http.Transport{MaxResponseHeaderBytes: httpHeaderCap}
 	if https {
 		scheme = "https"
 		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: false, RootCAs: httpRootCAs}

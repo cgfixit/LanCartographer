@@ -21,8 +21,11 @@ evidence. For CLI flags and examples, see the [CLI reference](../README.md#cli-r
    [Check Service](#check-a-service) without contacting anything. Closed,
    unanswered and unconfirmed ports are summarized below them. A dim `—`
    means the scan did not learn that value. Right-click for available Browser, Finder/Explorer,
-   Ping and Wake-on-LAN actions; Remote Desktop is Windows-only. These actions
-   are explicit and may cause network traffic or open another application.
+   Ping and Wake-on-LAN actions; Remote Desktop is Windows-only. Wake-on-LAN
+   names its destination before sending: the broadcast address of this
+   computer's subnet that contains the host, or `255.255.255.255` when none
+   does. These actions are explicit and may cause network traffic or open
+   another application.
    The status bar shows `Ready`, `Scanning · 3s`, the duration of a finished
    scan, or `Stopped · 2s`; the progress bar appears only while scanning.
 3. Use **File → Export…** for a raw inventory in CSV or JSON. Enter an absolute
@@ -248,8 +251,8 @@ What a check does and does not do:
   you confirm cannot redirect the check.
 - TLS verifies against this computer's trust store using the name you entered
   (also sent as SNI). HTTP sends that name as `Host`. The HTTP stage keeps the
-  inventory limits: one second, 32 KiB of body and no redirects. Response
-  headers are capped at 32 KiB.
+  inventory limits: one second, 32 KiB each of headers and body, and no
+  redirects.
 - IPv4 and IPv6 addresses work. A link-local IPv6 address needs its
   interface, for example `fe80::1%en0` on macOS or `fe80::1%12` (the interface
   index) on Windows. Enter internationalized names in their
@@ -638,8 +641,8 @@ the checked-in Windows resource must be moved aside and restored.
 Hosted [CI](../.github/workflows/ci.yml) runs the broad Windows and native
 arm64/Intel macOS build, vet and race checks, plus packaged CLI smoke checks on
 macOS; `bash build/ci-gate.sh` runs the same gate locally on Windows or macOS.
-[Static checks](../.github/workflows/static-checks.yml) add govulncheck,
-actionlint and zizmor on every PR and weekly. A cross-compile or packaged CLI pass does not verify native GUI behavior.
+[Static checks](../.github/workflows/static-checks.yml) add govulncheck
+(Windows and macOS), staticcheck, actionlint and zizmor on every PR and weekly. A cross-compile or packaged CLI pass does not verify native GUI behavior.
 For dependency/toolchain updates, follow
 [dependency maintenance](../CONTRIBUTING.md#dependency-maintenance) and record
 new results against the actual rebuilt artifact.

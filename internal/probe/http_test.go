@@ -257,3 +257,35 @@ func TestHTTPGetReportsPresentedCertificate(t *testing.T) {
 		t.Fatal("an empty chain produced a certificate")
 	}
 }
+
+// TestHTTPGetCapsResponseHeaders pins the 32 KiB header limit: an ordinary
+// large header block still yields a title, an oversized one is refused.
+func TestHTTPGetCapsResponseHeaders(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		pad     int
+		wantErr bool
+	}{
+		{name: "16 KiB of headers", pad: 16 << 10},
+		{name: "40 KiB of headers", pad: 40 << 10, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("X-Pad", strings.Repeat("a", tc.pad))
+				_, _ = io.WriteString(w, "<title>Padded</title>")
+			}))
+			t.Cleanup(srv.Close)
+			addr := netip.MustParseAddrPort(strings.TrimPrefix(srv.URL, "http://"))
+			_, title, _, err := httpGet(context.Background(), addr.Addr(), int(addr.Port()), false)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("httpGet accepted %d header bytes, want an error", tc.pad)
+				}
+				return
+			}
+			if err != nil || title != "Padded" {
+				t.Fatalf("httpGet = %q, %v; want Padded, nil", title, err)
+			}
+		})
+	}
+}

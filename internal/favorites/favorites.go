@@ -3,12 +3,12 @@
 package favorites
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"slices"
 
 	"github.com/local/lancartographer/internal/appdata"
@@ -43,29 +43,16 @@ func Load() ([]model.Host, int, error) {
 	return hosts, total - len(hosts), nil
 }
 
-// Save writes hosts as indented JSON, creating the directory if needed.
-// The write goes through a temp file renamed into place so a crash
-// mid-write cannot leave a truncated favorites.json.
+// Save writes hosts as indented JSON through appdata.WriteFile, so a crash
+// or power loss mid-write leaves the previous favorites.json in place.
 func Save(hosts []model.Host) error {
 	p, err := path()
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+	var buf bytes.Buffer
+	if err := model.WriteJSON(&buf, hosts); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(p), "favorites-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if err := model.WriteJSON(tmp, hosts); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, p)
+	return appdata.WriteFile(p, buf.Bytes())
 }

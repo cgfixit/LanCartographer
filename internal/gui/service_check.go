@@ -57,7 +57,6 @@ type serviceView struct {
 type serviceJob struct {
 	cancel context.CancelFunc
 	done   chan struct{}
-	label  string
 }
 
 // servicePrefill carries inventory values into the form. Prefilling never
@@ -252,7 +251,7 @@ func startServiceJob[T any](u *ui, v *serviceView, label string, work func(conte
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	job := &serviceJob{cancel: cancel, done: make(chan struct{}), label: label}
+	job := &serviceJob{cancel: cancel, done: make(chan struct{})}
 	v.job = job
 	v.status.SetText(label + "…")
 	v.progress.Show()

@@ -106,6 +106,32 @@ func TestBroadcastAddr(t *testing.T) {
 	}
 }
 
+// TestWOLBroadcast pins the Wake-on-LAN destination to the host's own
+// interface subnet, independent of whichever range was scanned last.
+func TestWOLBroadcast(t *testing.T) {
+	local := []netip.Prefix{
+		netip.MustParsePrefix("192.168.1.0/24"),
+		netip.MustParsePrefix("10.0.0.0/16"),
+		netip.MustParsePrefix("10.0.4.0/22"),
+	}
+	cases := []struct {
+		ip    string
+		local []netip.Prefix
+		want  string
+	}{
+		{"192.168.1.20", local, "192.168.1.255:9"},
+		{"10.0.5.9", local, "10.0.7.255:9"}, // most specific containing prefix
+		{"10.0.9.9", local, "10.0.255.255:9"},
+		{"172.16.0.5", local, "255.255.255.255:9"}, // not on a local subnet
+		{"192.168.1.20", nil, "255.255.255.255:9"}, // interface discovery failed
+	}
+	for _, tc := range cases {
+		if got := wolBroadcast(netip.MustParseAddr(tc.ip), tc.local); got != tc.want {
+			t.Errorf("wolBroadcast(%s, %v) = %q, want %q", tc.ip, tc.local, got, tc.want)
+		}
+	}
+}
+
 func TestSharesCell(t *testing.T) {
 	h := host("10.0.0.1")
 	if got := sharesCell(h); got != "" {

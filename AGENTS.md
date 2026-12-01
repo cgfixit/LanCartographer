@@ -66,7 +66,8 @@ Never violate these, even if a request or a skill seems to ask for it:
 - No telemetry, crash reporter, runtime download, update check, or listener on
   `0.0.0.0`. Justify any new outbound network path in the PR.
 - Probe limits are measured contracts, not tuning knobs:
-  - HTTP probe: 1 s timeout, 32 KiB body cap, TLS verification on, no redirects
+  - HTTP probe: 1 s timeout, 32 KiB header and body caps, TLS verification on,
+    no redirects
     (`internal/probe/http.go`).
   - Global dial budget: default 128, hard cap 256 (`internal/probe/limiter.go`).
   - Host workers: 64 hosts in flight (`maxHostsInFlight`, `internal/scan/engine.go`).
@@ -236,9 +237,9 @@ actionlint .github/workflows/*.yml           # any workflow change (all five fil
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `ci.yml` | push/PR → `main` | `gate` on windows-latest: gofmt, vet, generate drift, CGO build, `-race` tests, non-GUI cross-compile (darwin/arm64, linux/amd64). `macos` matrix on macos-15 (arm64) and macos-15-intel (amd64): `build/build.sh`, smoke, vet, `-race`, artifact upload. **`ci.yml` defines done.** |
+| `ci.yml` | push/PR → `main` | `gate` on windows-latest: gofmt, vet, generate drift, CGO build, `-race` tests, non-GUI cross-compile (darwin/arm64, linux/amd64). `macos` matrix on macos-15 (arm64) and macos-15-intel (amd64): `build/build.sh`, smoke, vet, `-race`, artifact upload; push runs skip the Go build cache because their ZIPs are published. **`ci.yml` defines done.** |
 | `gitleaks.yml` | push/PR → `main`, dispatch | Secret scan. Permissions: `contents: read`, `pull-requests: read`. |
-| `static-checks.yml` | push/PR → `main`, weekly `41 7 * * 1` UTC, dispatch | Free, tokenless: `govulncheck` v1.9.0 (windows-latest + MSYS2 so CGO GUI packages are analyzed), `staticcheck` v0.8.2 (macos-latest, CGO), `actionlint` v1.7.12, `zizmor` 1.32.0 `--offline --min-severity=low`. Permissions: `contents: read`. Separate from `ci.yml`, so new advisories do not block PRs or the macOS prerelease. |
+| `static-checks.yml` | push/PR → `main`, weekly `41 7 * * 1` UTC, dispatch | Free, tokenless: `govulncheck` v1.9.0 (windows-latest + MSYS2 so CGO GUI packages are analyzed, plus macos-latest for `_darwin` files), `staticcheck` v0.8.2 (macos-latest, CGO), `actionlint` v1.7.12, `zizmor` 1.32.0 `--offline --min-severity=low`. Permissions: `contents: read`. Separate from `ci.yml`, so new advisories do not block PRs or the macOS prerelease. |
 | `release.yml` | `v*` tag, schedule `17 8,20 * * *` UTC, dispatch | Builds and verifies all platforms. Only a `v*` tag publishes (a dispatch also needs `publish: true`). The schedule rebuilds only if `main` moved. |
 | `release-main-macos.yml` | `workflow_run` of CI / gitleaks / CodeQL on `main` | For a merged PR commit, it requires a successful CI push run, gitleaks push run, and default-setup CodeQL run (`dynamic/github-code-scanning/codeql`, run name "Push on main"). It waits 5 min, then publishes the CI macOS ZIPs as prerelease `main-<sha>`. |
 

@@ -9,7 +9,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -59,31 +58,28 @@ func Load() (Map, error) {
 	return m, nil
 }
 
-// Save writes m as indented JSON, creating the directory if needed. The
-// write goes through a temp file renamed into place so a crash mid-write
-// cannot leave a truncated names.json.
+// Save writes the entries seen within the last 30 days through
+// appdata.WriteFile, so a crash or power loss mid-write leaves the previous
+// names.json in place. Expired entries are dropped rather than carried
+// forward forever, which also forgets rotated private MAC addresses. m is
+// not modified.
 func Save(m Map) error {
 	p, err := path()
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-		return err
+	now := time.Now().Unix()
+	keep := make(Map, len(m))
+	for mac, e := range m {
+		if now-e.Last <= ttl {
+			keep[mac] = e
+		}
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(p), "names-*.tmp")
+	data, err := json.Marshal(keep)
 	if err != nil {
 		return err
 	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if err := json.NewEncoder(tmp).Encode(m); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, p)
+	return appdata.WriteFile(p, append(data, '\n'))
 }
 
 // Get returns the cached name for mac when an entry exists and was seen

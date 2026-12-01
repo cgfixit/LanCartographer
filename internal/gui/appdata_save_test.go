@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/local/lancartographer/internal/favorites"
 	"github.com/local/lancartographer/internal/hostcache"
@@ -32,7 +33,8 @@ func TestAppDataSaveCleanup(t *testing.T) {
 			if replace {
 				name = "replacement"
 			}
-			return hostcache.Save(hostcache.Map{"02:00:00:00:00:01": {Name: name, Last: 1}})
+			// A current timestamp: Save drops entries older than 30 days.
+			return hostcache.Save(hostcache.Map{"02:00:00:00:00:01": {Name: name, Last: time.Now().Unix()}})
 		}, "original", "replacement"},
 		{"settings.json", func(replace bool) error {
 			theme := "light"

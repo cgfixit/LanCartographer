@@ -233,7 +233,7 @@ func (u *ui) updateEmptyHint() {
 	}
 	switch {
 	case u.scanning:
-		u.emptyTitle.SetText("Scanning " + strings.TrimSpace(u.subnet.Text) + "…")
+		u.emptyTitle.SetText("Scanning " + u.lastPrefix.String() + "…")
 		u.emptySub.SetText("Hosts appear here as they answer.")
 	case u.lastPrefix.IsValid():
 		u.emptyTitle.SetText("No hosts answered in " + u.lastPrefix.String())

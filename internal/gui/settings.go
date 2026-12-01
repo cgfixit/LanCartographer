@@ -3,7 +3,6 @@ package gui
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
 
 	"github.com/local/lancartographer/internal/appdata"
 )
@@ -45,29 +44,16 @@ func LoadSettings() (AppSettings, error) {
 	return s, nil
 }
 
-// SaveSettings writes the settings as JSON, creating the directory if
-// needed. The write goes through a temp file renamed into place so a crash
-// mid-write cannot leave a truncated settings.json.
+// SaveSettings writes the settings as JSON through appdata.WriteFile, so a
+// crash or power loss mid-write leaves the previous settings.json in place.
 func SaveSettings(s AppSettings) error {
 	p, err := settingsPath()
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(p), "settings-*.tmp")
+	data, err := json.Marshal(s)
 	if err != nil {
 		return err
 	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if err := json.NewEncoder(tmp).Encode(s); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, p)
+	return appdata.WriteFile(p, append(data, '\n'))
 }
