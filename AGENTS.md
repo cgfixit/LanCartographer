@@ -66,7 +66,8 @@ Never violate these, even if a request or a skill seems to ask for it:
 - No telemetry, crash reporter, runtime download, update check, or listener on
   `0.0.0.0`. Justify any new outbound network path in the PR.
 - Probe limits are measured contracts, not tuning knobs:
-  - HTTP probe: 1 s timeout, 32 KiB body cap, TLS verification on, no redirects
+  - HTTP probe: 1 s timeout, 32 KiB header and body caps, TLS verification on,
+    no redirects
     (`internal/probe/http.go`).
   - Global dial budget: default 128, hard cap 256 (`internal/probe/limiter.go`).
   - Host workers: 64 hosts in flight (`maxHostsInFlight`, `internal/scan/engine.go`).

@@ -248,8 +248,8 @@ What a check does and does not do:
   you confirm cannot redirect the check.
 - TLS verifies against this computer's trust store using the name you entered
   (also sent as SNI). HTTP sends that name as `Host`. The HTTP stage keeps the
-  inventory limits: one second, 32 KiB of body and no redirects. Response
-  headers are capped at 32 KiB.
+  inventory limits: one second, 32 KiB each of headers and body, and no
+  redirects.
 - IPv4 and IPv6 addresses work. A link-local IPv6 address needs its
   interface, for example `fe80::1%en0` on macOS or `fe80::1%12` (the interface
   index) on Windows. Enter internationalized names in their
