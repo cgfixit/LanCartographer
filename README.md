@@ -90,7 +90,8 @@ network data.
   (default 128, hard cap 256) bounds in-flight TCP dials for liveness and port
   probes. Each dial goroutine starts only after it holds a slot, so pending
   work follows that budget rather than the length of the port list.
-- **Port probes:** a TCP connect per port with an exact result. HTTP/HTTPS
+- **Port probes:** a TCP connect per listed port. A repeat is kept once, at
+  its first occurrence. HTTP/HTTPS
   probes are capped at one second and a 32 KiB body, follow no redirects, and
   verify TLS certificates.
 - **Live events:** the engine streams per-host events over a channel, so the
@@ -111,7 +112,7 @@ the original values.
 | Flag | Meaning | Default |
 |---|---|---|
 | `--range CIDR` | IPv4 prefix to scan, e.g. `192.168.1.0/24` | every local physical subnet when omitted |
-| `--ports` | Comma-separated TCP ports to probe (1–65535) | `21,22,23,80,135,139,443,445,515,631,3389,5357,8080,8443,9100` |
+| `--ports` | Comma-separated TCP ports (1–65535); repeats are skipped | `21,22,23,80,135,139,443,445,515,631,3389,5357,8080,8443,9100` |
 | `--timeout` | Per-host dial timeout, greater than zero; the per-dial probe timeout is 2× this value | `400ms` |
 | `--concurrency` | Global concurrent-dial budget (engine clamps to 256) | `128` |
 | `--json PATH` | Also write JSON to `PATH`; `-` writes only JSON to stdout | off |

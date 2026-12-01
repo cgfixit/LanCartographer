@@ -37,6 +37,7 @@ evidence. For CLI flags and examples, see the [CLI reference](../README.md#cli-r
 ### Choose ports for a development service
 
 Enter comma-separated port numbers, such as `3000,5432,8080`.
+A repeated number is kept once, where it first appears.
 **Default ports** restores the standard list. Invalid input keeps the previous
 inventory visible. The choice lasts for the current app run.
 
@@ -374,8 +375,10 @@ The walk below is the actual call chain in the code, starting at
    No liveness answer → the worker moves on; the address is not reported.
    This does not establish that a device is powered off.
 
-5. **Port probe.** For each live host, `probe.ScanHost` dials every port in
-   the port list with a TCP connect. The GUI and CLI share 15 defaults from
+5. **Port probe.** For each live host, `probe.ScanHost` dials the parsed
+   port list with a TCP connect. A repeat is omitted after its first
+   occurrence, so the engine and the saved session share one plan. The GUI
+   and CLI share 15 defaults from
    `probe.DefaultPortsCSV`. `net.Dialer.DialContext` is the Go equivalent of
    `socket.create_connection()` with a timeout. Each result is classified
    `open`, `closed` (connection refused), `timeout`, or `unconfirmed` (another
