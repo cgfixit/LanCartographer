@@ -3,6 +3,7 @@ package winutil
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -83,5 +84,13 @@ func TestParseSMBUtilView(t *testing.T) {
 				t.Errorf("parseSMBUtilView() = %+v, want %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestSMBUtilViewArgsSkipsPasswordPrompt(t *testing.T) {
+	got := smbutilViewArgs("192.0.2.10")
+	want := []string{"view", "-N", "//192.0.2.10"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("smbutilViewArgs = %q, want %q", got, want)
 	}
 }
