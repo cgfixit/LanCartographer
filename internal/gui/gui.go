@@ -35,12 +35,13 @@ import (
 	"github.com/local/lancartographer/internal/probe"
 	"github.com/local/lancartographer/internal/scan"
 	"github.com/local/lancartographer/internal/session"
+	"github.com/local/lancartographer/internal/version"
 	"github.com/local/lancartographer/internal/winutil"
 	"github.com/local/lancartographer/internal/wol"
 )
 
-// Version is shown in the About box.
-const Version = "0.1.0"
+// Version is shown in the About box. It is the shared app version.
+const Version = version.Current
 
 // guiDeps binds the outside world so widget code stays decision-free.
 type guiDeps struct {
