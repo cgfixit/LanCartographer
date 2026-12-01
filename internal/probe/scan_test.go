@@ -129,6 +129,25 @@ func TestDialFailureState(t *testing.T) {
 	}
 }
 
+func TestScanHost_RepeatedParsedPortDialsOnce(t *testing.T) {
+	ports, err := ParsePorts("8080,8080")
+	if err != nil {
+		t.Fatal(err)
+	}
+	orig := connectPort
+	t.Cleanup(func() { connectPort = orig })
+	var dials atomic.Int32
+	connectPort = func(context.Context, netip.Addr, int, time.Duration) (net.Conn, error) {
+		dials.Add(1)
+		return nil, errSubstitutedDial
+	}
+	opts := Options{Ports: ports, ProbeTimeout: time.Second, Concurrency: 2}
+	got := collect(t, context.Background(), netip.MustParseAddr("192.0.2.10"), opts)
+	if dials.Load() != 1 || len(got) != 1 || got[0].Number != 8080 {
+		t.Fatalf("dials=%d observations=%+v, want one dial of 8080", dials.Load(), got)
+	}
+}
+
 func TestScanHost_RecordsCompletedObservations(t *testing.T) {
 	orig := connectPort
 	t.Cleanup(func() { connectPort = orig })

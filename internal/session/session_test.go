@@ -30,6 +30,46 @@ func fixture() Session {
 	}
 }
 
+func TestRepeatedPortsSaveAndReopen(t *testing.T) {
+	ports, err := probe.ParsePorts("8080,80,8080")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := netip.MustParsePrefix("192.0.2.0/24")
+	s := New(target, probe.Options{
+		Ports: ports, DialTimeout: 400 * time.Millisecond, ProbeTimeout: 800 * time.Millisecond, Concurrency: 128,
+	}, "0.1.0")
+	s.Context = "owned-fixture"
+	s.FinishedAt = s.StartedAt.Add(time.Second)
+	s.State = Complete
+	s.Progress = 1
+	host := model.Host{IP: netip.MustParseAddr("192.0.2.10"), Alive: true}
+	for _, n := range ports {
+		host.Ports = append(host.Ports, model.Port{Number: n, State: model.PortClosed})
+	}
+	s.Hosts = records{host}
+
+	path := filepath.Join(t.TempDir(), "session.json")
+	if err := Save(path, s); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened, err := Read(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(opened.Profile.Ports, []int{80, 8080}) {
+		t.Fatalf("profile ports = %v, want [80 8080]", opened.Profile.Ports)
+	}
+	if len(opened.Hosts) != 1 || len(opened.Hosts[0].Ports) != 2 ||
+		opened.Hosts[0].Ports[0].Number != 8080 || opened.Hosts[0].Ports[1].Number != 80 {
+		t.Fatalf("observations = %+v, want 8080 then 80", opened.Hosts[0].Ports)
+	}
+}
+
 func TestSessionSaveReadAndAtomicFailure(t *testing.T) {
 	s := fixture()
 	path := filepath.Join(t.TempDir(), "private", "baseline.json")
@@ -163,6 +203,7 @@ func TestSessionReadRejectsUntrustedFiles(t *testing.T) {
 		func(s *Session) { s.Hosts[0].IP = netip.MustParseAddr("198.51.100.1") },
 		func(s *Session) { s.Profile.Ports = []int{80, 80} },
 		func(s *Session) { s.Hosts[0].Ports[0].Number = 22 },
+		func(s *Session) { s.Hosts[0].Ports = append(s.Hosts[0].Ports, s.Hosts[0].Ports[0]) },
 		func(s *Session) { s.Progress = .5 },
 		func(s *Session) { s.FinishedAt = s.StartedAt.Add(-time.Second) },
 		// Certificate fields carry only what the scan records; the expiry is
