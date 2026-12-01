@@ -251,8 +251,8 @@ The main constraints are visible in [`internal/scan/engine.go`](https://github.c
 |---|---|---|
 | [#22](https://github.com/cgfixit/LanCartographer/issues/22), product roadmap | Open. Its shipped list and owner decisions remain useful, but its open list still contains shipped #82, #83 and #84. | Product direction, phases 3 through 5, later identity/import decisions, and the new candidate gates. |
 | [#40](https://github.com/cgfixit/LanCartographer/issues/40), macOS diagnostics wave 2 | Open. Wi-Fi Link shipped through CoreWLAN. The owner rejected a native Cloudflare speed client, dropped nearby-channel counts and timed Wi-Fi sampling, and kept Path Trace. | Phase 1, in the owner-approved order. |
-| [#80](https://github.com/cgfixit/LanCartographer/issues/80), native Windows acceptance | Open. Windows 10 full matrix and Windows 11 smoke gate the first `v*` tag. Version strings disagree. | Phase 2 and the release decision. |
-| [#89](https://github.com/cgfixit/LanCartographer/issues/89), 23-finding audit | Open. Twenty findings are resolved on main. Findings 7, 8, and 22 remain. | Phase 0, with finding 22 coordinated with phase 2. |
+| [#80](https://github.com/cgfixit/LanCartographer/issues/80), native Windows acceptance | Open. Windows 10 full matrix and Windows 11 smoke gate the first `v*` tag. | Phase 2 and the release decision. |
+| [#89](https://github.com/cgfixit/LanCartographer/issues/89), 23-finding audit | Open. Twenty-one findings are resolved on main. Findings 7 and 8 remain. | Phase 0. |
 | [#90](https://github.com/cgfixit/LanCartographer/issues/90), audit remediation plan | Open. It contains research, PR grouping and decisions D1 through D10. Only D2 is clearly evidenced as an owner choice acted on by #92. | Phase 0 implementation detail and pending decisions. |
 | [`docs/network-workbench-roadmap.md`](https://github.com/cgfixit/LanCartographer/blob/3181efb508d75dac65c48dc254b7aba8dec5c985/docs/network-workbench-roadmap.md) | Phases 0 through 2 describe shipped work. Phase 3 still needs Windows Connections, while other Windows diagnostics need separate admission. Phase 4 remains task-gated. Periodic Connections sampling and change highlighting are still unimplemented follow-ups. | Shipped-work removal, phases 3 through 5, and the deferred-boundary list. |
 
@@ -312,16 +312,16 @@ First update stale planning material in a documentation-only change:
 - PR #93 is on main. Early #89 comments still call that PR a draft.
 - Preserve dated research and verification records. Do not rewrite old records to make them look current.
 
-Then disposition the three remaining audit findings. They are not three confirmed defects.
+Findings 7 and 8 are still open. Finding 22 is resolved in #121.
 
 | Cluster | Findings | Required outcome |
 |---|---|---|
-| macOS ARP and SMB behavior | 7, 8 | The helper is `arp -n <address>` with a 2 s cap. macOS 27 can still withhold cache entries. `smbutil view` does not pass `-N`. |
-| Version | 22 | The GUI and macOS bundle say `0.1.0`. Windows `versioninfo.json` says `1.0.0.0`. |
+| macOS ARP and SMB behavior | 7, 8 | The helper is `arp -n <address>` with a 2 s cap. macOS 27 can still withhold cache entries. `smbutil view` passes `-N`: argv `view`, `-N`, `//<address>`, with a 5 s cap. |
+| Version | 22 | Resolved in #121. The GUI reads `version.Current` (`0.1.0`), including saved-session `AppVersion`. Both macOS bundle versions are `0.1.0`. Windows `versioninfo.json`, `app.manifest`, and `resource.syso` are `0.1.0.0`. |
 
 #113 closed findings 6, 11, 12, 14–21, and 23. The [scan-lifecycle record](verification/scan-lifecycle-2026-12-01.md) covers the GUI and persistence checks that ran on Linux. Published macOS CI builds skip the Go cache, and `govulncheck` also runs on macOS.
 
-Preserve #90's one-concern PR discipline. D2, D3, D4, D5, D6, and D10 are reflected in merged code. D1, D7, and D8 are still open.
+Preserve #90's one-concern PR discipline. D2, D3, D4, D5, D6, D8, and D10 are reflected in merged code. D1 and D7 are still open.
 
 **Exit criterion.** Every finding is fixed on main, explicitly deferred with a linked follow-up, or rejected with a reason. Required native and CI evidence is recorded by tier. #89 can close only after that disposition is complete, including finding 22.
 
@@ -351,7 +351,7 @@ Test one named commit with a disposable `%APPDATA%` and owned loopback fixtures.
 - Run the full Windows 10 standard-user matrix: launch, authorization refusal and approval, inventory, Stop, exports, favorites, sessions, comparison, redacted evidence, Check Service, Tools visibility, quick actions and CLI JSON behavior.
 - Run the shorter Windows 11 smoke: launch, loopback scan, session save/reload, redacted preview, one service check, and light/dark themes.
 - Keep hosted `windows-latest` build and test results separate from native desktop evidence.
-- Align the GUI, macOS package and Windows resource versions from one chosen source.
+- The GUI, macOS bundle, and Windows resource share the checked-in `0.1.0` (`0.1.0.0` on Windows) from #121.
 - Decide the saved-session consequence before changing the app version. Comparison currently requires matching `AppVersion`, and there is no migration path. Either accept and document that old `0.1.0` sessions will not compare with `1.0.0`, or choose a tag/version path that preserves the intended behavior.
 
 **Exit criterion.** Merge `docs/verification/windows-acceptance-YYYY-MM-DD.md` with a result per matrix item, or record the owner's written deferral of a named check. The owner then decides whether to tag. A roadmap entry does not authorize a release.
@@ -493,7 +493,7 @@ The following decisions remain open unless a merged implementation or quoted own
 | #90 D5, dead macOS elevation path | Done in #113. The unused darwin relaunch path is gone. | No further change. |
 | #90 D6, inventory HTTP header cap | Done in #113. Inventory HTTP caps headers and the body at 32 KiB. | No further change. |
 | #90 D7, macOS ARP/SMB evidence | Partially advanced by the #93 SMB fixture, not settled for all findings. | Capture owned, redacted ARP and SMB no-prompt evidence before claiming runtime fixes. |
-| #90 D8, version source | Open. | Choose one tag-driven or checked-in source before the first tag. |
+| #90 D8, version source | Done in #121. Checked-in `internal/version.Current` is `0.1.0`, and the GUI reads it. Both `Info.plist` bundle versions are `0.1.0`. Windows `versioninfo.json` and `app.manifest` are `0.1.0.0`; `TestVersionSourcesAgree` fails if those copies drift. `resource.syso` embeds `0.1.0.0`. | No further change. |
 | #90 D9, ARP implementation | The macOS helper is `arp -n <address>`. macOS 27 can still omit MACs. | A native route-table reader still needs its own measured spike. |
 | #90 D10, expired name-cache entries | Done in #113. Save drops entries older than 30 days. | No further change. |
 | #80 first tag and old-session compatibility | Open. | Decide after native Windows acceptance. State the comparison consequence in release notes. |
