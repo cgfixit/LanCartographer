@@ -60,7 +60,7 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 		requestedRange = p.Masked()
 		return nil
 	})
-	portsArg := fs.String("ports", probe.DefaultPortsCSV, "comma-separated TCP ports to probe")
+	portsArg := fs.String("ports", probe.DefaultPortsCSV, "comma-separated TCP ports to probe; repeats are skipped")
 	timeout := fs.Duration("timeout", 400*time.Millisecond,
 		"per-host dial timeout; the per-dial probe timeout is 2x this value")
 	concurrency := fs.Int("concurrency", 128, "dial concurrency (engine clamps to 256)")
