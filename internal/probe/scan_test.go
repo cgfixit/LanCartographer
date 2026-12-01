@@ -17,11 +17,13 @@ import (
 	"github.com/local/lancartographer/internal/model"
 )
 
-// httpFixture starts a listener on 127.0.0.1 that answers every connection
-// with a minimal HTTP/1.0 response, and returns its port.
+// httpFixture starts a listener on an ephemeral 127.0.0.1 port that answers
+// every connection with a minimal HTTP/1.0 response, and returns the port.
+// Ephemeral ports fall outside classifyPort's table, so an open fixture
+// exercises the unknown-to-Web HTTP promotion.
 func httpFixture(t *testing.T) int {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:18080")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
@@ -85,7 +87,7 @@ func TestScanHost_OpenWebPort(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("emitted %d ports, want 1", len(got))
 	}
-	want := model.Port{Number: 18080, State: model.PortOpen, Service: "Web", Title: ""}
+	want := model.Port{Number: port, State: model.PortOpen, Service: "Web", Title: ""}
 	if got[0] != want {
 		t.Fatalf("got %+v, want %+v", got[0], want)
 	}
