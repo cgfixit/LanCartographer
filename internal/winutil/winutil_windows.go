@@ -44,18 +44,9 @@ func AdapterPrefixes() ([]AdapterPrefix, error) {
 	}
 }
 
-// IsElevated reports whether the current process token is elevated. Any
-// failure to inspect the token is treated as not elevated.
+// IsElevated reports whether the current process token is elevated.
+// GetCurrentProcessToken is a pseudo-token and is not closed.
+// Token.IsElevated reports false when the query fails.
 func IsElevated() bool {
-	var token windows.Token
-	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_QUERY, &token); err != nil {
-		return false
-	}
-	defer token.Close()
-	var elevated uint32
-	var outLen uint32
-	if err := windows.GetTokenInformation(token, windows.TokenElevation, (*byte)(unsafe.Pointer(&elevated)), uint32(unsafe.Sizeof(elevated)), &outLen); err != nil {
-		return false
-	}
-	return elevated != 0
+	return windows.GetCurrentProcessToken().IsElevated()
 }
