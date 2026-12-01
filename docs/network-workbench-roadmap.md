@@ -170,7 +170,7 @@ commands, installer, privileged helper, persistent monitoring daemon, runtime
 downloads or telemetry. Treat process names, tool output and advertised names
 as untrusted display text. Keep identifiers out of default reports and make
 export explicit. Preserve the existing worker/dial budgets, cancellation,
-TLS verification, the one-second timeout, the 32 KiB HTTP body cap, and no redirects.
+TLS verification, the one-second timeout, the 32 KiB HTTP header and body caps, and no redirects.
 
 Keep [#22](https://github.com/cgfixit/LanCartographer/issues/22) as the wider
 roadmap. Make each implementation phase a separately reviewable change with
@@ -209,7 +209,7 @@ The five additions are differentiated combinations for this application. None is
 
 ### Current source baseline
 
-The 2026-11-26 review used `3181efb` (PR #94). These status lines were checked again against `main` at `7fa4ab2`. The module still requires Go 1.27.4 and Fyne 2.8.2. The app still targets macOS 14 or later and Windows 10/11.
+The 2026-11-26 review used `3181efb` (PR #94). These status lines were checked again against `main` at `bd6d062`. The module still requires Go 1.27.4 and Fyne 2.8.2. The app still targets macOS 14 or later and Windows 10/11.
 
 Source facts below were rechecked only where this update changes them. Older verification records stay records of those runs.
 
@@ -252,7 +252,7 @@ The main constraints are visible in [`internal/scan/engine.go`](https://github.c
 | [#22](https://github.com/cgfixit/LanCartographer/issues/22), product roadmap | Open. Its shipped list and owner decisions remain useful, but its open list still contains shipped #82, #83 and #84. | Product direction, phases 3 through 5, later identity/import decisions, and the new candidate gates. |
 | [#40](https://github.com/cgfixit/LanCartographer/issues/40), macOS diagnostics wave 2 | Open. Wi-Fi Link shipped through CoreWLAN. The owner rejected a native Cloudflare speed client, dropped nearby-channel counts and timed Wi-Fi sampling, and kept Path Trace. | Phase 1, in the owner-approved order. |
 | [#80](https://github.com/cgfixit/LanCartographer/issues/80), native Windows acceptance | Open. Windows 10 full matrix and Windows 11 smoke gate the first `v*` tag. Version strings disagree. | Phase 2 and the release decision. |
-| [#89](https://github.com/cgfixit/LanCartographer/issues/89), 23-finding audit | Open. Findings 1, 2, 3, 4, 5, 9, 10, and 13 are resolved on main. Fifteen findings remain. | Phase 0, with finding 22 coordinated with phase 2. |
+| [#89](https://github.com/cgfixit/LanCartographer/issues/89), 23-finding audit | Open. Twenty findings are resolved on main. Findings 7, 8, and 22 remain. | Phase 0, with finding 22 coordinated with phase 2. |
 | [#90](https://github.com/cgfixit/LanCartographer/issues/90), audit remediation plan | Open. It contains research, PR grouping and decisions D1 through D10. Only D2 is clearly evidenced as an owner choice acted on by #92. | Phase 0 implementation detail and pending decisions. |
 | [`docs/network-workbench-roadmap.md`](https://github.com/cgfixit/LanCartographer/blob/3181efb508d75dac65c48dc254b7aba8dec5c985/docs/network-workbench-roadmap.md) | Phases 0 through 2 describe shipped work. Phase 3 still needs Windows Connections, while other Windows diagnostics need separate admission. Phase 4 remains task-gated. Periodic Connections sampling and change highlighting are still unimplemented follow-ups. | Shipped-work removal, phases 3 through 5, and the deferred-boundary list. |
 
@@ -312,19 +312,16 @@ First update stale planning material in a documentation-only change:
 - PR #93 is on main. Early #89 comments still call that PR a draft.
 - Preserve dated research and verification records. Do not rewrite old records to make them look current.
 
-Then disposition the fifteen remaining audit findings. These are not fifteen confirmed defects. Some need reproduction, some need an owner decision, and some are cleanup proposals.
+Then disposition the three remaining audit findings. They are not three confirmed defects.
 
 | Cluster | Findings | Required outcome |
 |---|---|---|
 | macOS ARP and SMB behavior | 7, 8 | The helper is `arp -n <address>` with a 2 s cap. macOS 27 can still withhold cache entries. `smbutil view` does not pass `-N`. |
-| Table selection and live status | 6, 14 | Finding 5 is fixed: the highlight follows the host after a sort. Trailing repaint and a stale "Scanning" status remain. |
-| Probe behavior | 18 | Finding 9 is fixed: a repeated port is kept once, at its first occurrence. Inventory HTTP reads a 32 KiB body and does not cap response headers. A header cap needs a measurement and a callout. |
-| Local gate and CI | 11, 21 | Finding 10 is fixed: `build/ci-gate.sh` returns formatter and generator failures. Decide the published-build cache policy, and either run `govulncheck` on macOS or document the gap. |
-| Desktop actions and shutdown | 12, 15, 16, 17 | Decide whether to delete dead macOS elevation code. Verify Wake-on-LAN destination selection, helper reaping and bounded shutdown during a scan. |
-| Persistence hygiene | 19, 20 | State durability guarantees and decide whether saving prunes expired name-cache entries. |
-| Version and cleanup | 22, 23 | Resolve the version source in phase 2. Record a disposition for every small cleanup in finding 23. |
+| Version | 22 | The GUI and macOS bundle say `0.1.0`. Windows `versioninfo.json` says `1.0.0.0`. |
 
-Preserve #90's one-concern PR discipline. Stacked branches are appropriate where several findings touch `internal/gui/gui.go`, but each PR still needs its own evidence. D2 is already reflected in merged #92. Do not represent D1 or D3 through D10 as decided without an owner statement.
+#113 closed findings 6, 11, 12, 14–21, and 23. The [scan-lifecycle record](verification/scan-lifecycle-2026-12-01.md) covers the GUI and persistence checks that ran on Linux. Published macOS CI builds skip the Go cache, and `govulncheck` also runs on macOS.
+
+Preserve #90's one-concern PR discipline. D2, D3, D4, D5, D6, and D10 are reflected in merged code. D1, D7, and D8 are still open.
 
 **Exit criterion.** Every finding is fixed on main, explicitly deferred with a linked follow-up, or rejected with a reason. Required native and CI evidence is recorded by tier. #89 can close only after that disposition is complete, including finding 22.
 
@@ -492,13 +489,13 @@ The following decisions remain open unless a merged implementation or quoted own
 | Separate observation artifacts instead of expanding sessions | Recommended design, not approved. | Approve candidate B before any new evidence schema is implemented. |
 | #90 D1, audit plan shape | No clear owner choice found. | Keep phased, one-concern PRs rather than 23 tiny PRs or three mixed bundles. |
 | #90 D3, repeated ports | Done in #112. The first occurrence is kept. `--ports` says repeats are skipped. | No further change. |
-| #90 D4, published-build Go cache | Open. | Use cold caches for published main builds unless evidence supports another policy. |
-| #90 D5, dead macOS elevation path | Open. | Delete it unless a real elevated macOS requirement appears. |
-| #90 D6, inventory HTTP header cap | Open. | Add 32 KiB only with fixture evidence, a PR callout and documentation of the measured limit. |
+| #90 D4, published-build Go cache | Done in #113. Push builds on `main` skip the Go cache. | No further change. |
+| #90 D5, dead macOS elevation path | Done in #113. The unused darwin relaunch path is gone. | No further change. |
+| #90 D6, inventory HTTP header cap | Done in #113. Inventory HTTP caps headers and the body at 32 KiB. | No further change. |
 | #90 D7, macOS ARP/SMB evidence | Partially advanced by the #93 SMB fixture, not settled for all findings. | Capture owned, redacted ARP and SMB no-prompt evidence before claiming runtime fixes. |
 | #90 D8, version source | Open. | Choose one tag-driven or checked-in source before the first tag. |
 | #90 D9, ARP implementation | The macOS helper is `arp -n <address>`. macOS 27 can still omit MACs. | A native route-table reader still needs its own measured spike. |
-| #90 D10, expired name-cache entries | Open. | Prefer pruning on save if the privacy-positive behavior is acceptable. |
+| #90 D10, expired name-cache entries | Done in #113. Save drops entries older than 30 days. | No further change. |
 | #80 first tag and old-session compatibility | Open. | Decide after native Windows acceptance. State the comparison consequence in release notes. |
 | #22 one-shot service-check CLI semantics and real-use gate | Open. | Record one real operator use and native evidence on both OSes before implementation. |
 | Phase 5 task admission | Open per item, including identity corrections and Connections refresh. | Admit only the item tied to a concrete task. Do not treat this list as blanket approval. |
@@ -565,7 +562,7 @@ Sources were checked on 2026-11-26 unless a date is stated. They support capabil
 
 ## Final review notes
 
-This roadmap deliberately removes shipped #82, #83 and #84 from future work. Against `main` at `7fa4ab2`, eight audit findings are resolved and fifteen remain. It restores reversible identity links and bounded Connections refresh as task-gated options from #22 and the repository roadmap. It leaves capture-file viewing, repeated Path Trace runs and other Windows diagnostic ports unapproved. It does not convert plausible audit findings into confirmed runtime defects.
+This roadmap deliberately removes shipped #82, #83 and #84 from future work. Against `main` at `bd6d062`, twenty audit findings are resolved and three remain. It restores reversible identity links and bounded Connections refresh as task-gated options from #22 and the repository roadmap. It leaves capture-file viewing, repeated Path Trace runs and other Windows diagnostic ports unapproved. It does not convert plausible audit findings into confirmed runtime defects.
 
 The new workflows do not require changing session schema 1. They do not authorize new background behavior, privileged macOS components, direct Cloudflare credentials or broad reconnaissance. External-exposure review begins with local evidence import and narrowly confirmed retests. Local integrity reports changes, not maliciousness.
 

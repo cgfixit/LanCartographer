@@ -139,6 +139,25 @@ func broadcastAddr(p netip.Prefix) string {
 	return netip.AddrFrom4(b).String() + ":9"
 }
 
+// limitedBroadcast reaches only the local link; it is the Wake-on-LAN
+// destination when ip is on none of this computer's subnets.
+const limitedBroadcast = "255.255.255.255:9"
+
+// wolBroadcast picks the Wake-on-LAN destination for ip: the directed
+// broadcast of the most specific local subnet that contains it.
+func wolBroadcast(ip netip.Addr, local []netip.Prefix) string {
+	best := netip.Prefix{}
+	for _, p := range local {
+		if p.Contains(ip) && (!best.IsValid() || p.Bits() > best.Bits()) {
+			best = p
+		}
+	}
+	if !best.IsValid() {
+		return limitedBroadcast
+	}
+	return broadcastAddr(best)
+}
+
 // sharesCell renders the table's shares column: "0 shares" when none,
 // "access denied" when the only share is the synthetic denial record,
 // otherwise the count plus the first share name.

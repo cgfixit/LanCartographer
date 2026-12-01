@@ -45,7 +45,8 @@ func TestLoad_CorruptFile(t *testing.T) {
 
 func TestSaveLoad_RoundTrip(t *testing.T) {
 	useTempAppData(t)
-	m := Map{"aa:bb:cc:dd:ee:ff": {Name: "office-printer", Last: 12345}}
+	last := time.Now().Unix() - 3600 // within the 30-day TTL, so Save keeps it
+	m := Map{"aa:bb:cc:dd:ee:ff": {Name: "office-printer", Last: last}}
 	if err := Save(m); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
@@ -53,7 +54,7 @@ func TestSaveLoad_RoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if len(got) != 1 || got["aa:bb:cc:dd:ee:ff"].Name != "office-printer" || got["aa:bb:cc:dd:ee:ff"].Last != 12345 {
+	if len(got) != 1 || got["aa:bb:cc:dd:ee:ff"].Name != "office-printer" || got["aa:bb:cc:dd:ee:ff"].Last != last {
 		t.Errorf("round trip = %v, want the saved entry back", got)
 	}
 }
@@ -104,5 +105,30 @@ func TestPut_RecordsNow(t *testing.T) {
 	}
 	if e.Last == 0 || time.Since(time.Unix(e.Last, 0)) > time.Minute {
 		t.Errorf("Last = %d, want a fresh unix timestamp", e.Last)
+	}
+}
+
+func TestSave_DropsExpiredEntries(t *testing.T) {
+	useTempAppData(t)
+	now := time.Now().Unix()
+	m := Map{
+		"aa:aa:aa:aa:aa:aa": {Name: "fresh", Last: now},
+		"bb:bb:bb:bb:bb:bb": {Name: "stale", Last: now - ttl - 60},
+	}
+	if err := Save(m); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if len(m) != 2 {
+		t.Errorf("Save modified its argument: %d entries, want 2", len(m))
+	}
+	got, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if _, ok := got["bb:bb:bb:bb:bb:bb"]; ok {
+		t.Error("expired entry was persisted")
+	}
+	if got["aa:aa:aa:aa:aa:aa"].Name != "fresh" {
+		t.Errorf("fresh entry = %+v, want it kept", got["aa:aa:aa:aa:aa:aa"])
 	}
 }

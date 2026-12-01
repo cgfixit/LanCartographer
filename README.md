@@ -91,9 +91,8 @@ network data.
   probes. Each dial goroutine starts only after it holds a slot, so pending
   work follows that budget rather than the length of the port list.
 - **Port probes:** a TCP connect per listed port. A repeat is kept once, at
-  its first occurrence. HTTP/HTTPS
-  probes are capped at one second and a 32 KiB body, follow no redirects, and
-  verify TLS certificates.
+  its first occurrence. HTTP/HTTPS probes are capped at one second and 32 KiB
+  each of headers and body, follow no redirects, and verify TLS certificates.
 - **Live events:** the engine streams per-host events over a channel, so the
   Fyne table fills in while the scan is still running.
 

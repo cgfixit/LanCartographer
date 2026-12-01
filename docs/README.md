@@ -18,6 +18,7 @@ now live in [`build/`](../build), and the README images in
 
 | Record | Coverage |
 | --- | --- |
+| [Scan lifecycle and persistence, 2026-12-01](verification/scan-lifecycle-2026-12-01.md) | Quit mid-scan saves the name cache, launched helpers reaped, Stop status kept, header cap; Linux/Xvfb GUI and loopback CLI, Windows/macOS not run |
 | [CLI scan arguments, 2026-11-28](verification/cli-scan-arguments-2026-11-28.md) | Invalid targets and stray arguments, loopback connection counts, and native inventory |
 | [CLI JSON stdout, 2026-11-13](verification/cli-json-stdout-2026-11-13.md) | Packaged `--json -` writes only the inventory array to stdout; a refusal writes nothing |
 | [Developer service ports, 2026-11-13](verification/developer-ports-2026-11-13.md) | Custom port list, rejected input, and Browser on a detected web port |
