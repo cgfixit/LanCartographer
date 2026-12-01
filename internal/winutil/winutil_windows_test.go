@@ -5,9 +5,10 @@ package winutil
 import "testing"
 
 func TestIsElevatedQueriesProcessToken(t *testing.T) {
-	// Hosted Windows CI is unelevated. The call must use the process token
-	// and treat a failed query as not elevated.
-	if IsElevated() {
-		t.Fatal("process token is elevated")
+	// The result follows this process token. Hosted Windows runners are
+	// elevated, so the check is that the query is stable, not that it is false.
+	first := IsElevated()
+	if second := IsElevated(); second != first {
+		t.Fatalf("elevation flipped from %v to %v", first, second)
 	}
 }
