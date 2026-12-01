@@ -152,14 +152,19 @@ func (u *ui) popupMenu(menu *fyne.Menu, e *fyne.PointEvent) {
 }
 
 // launch starts argv[0] with argv[1:] as an ARGV LIST — never a shell
-// string. Launch failures land in the status bar.
+// string. Launch failures land in the status bar. The helpers (open,
+// osascript, cmd /c start) hand off and exit, so a goroutine reaps each one
+// instead of leaving a zombie until the app quits.
 func (u *ui) launch(argv []string) {
 	if len(argv) == 0 {
 		return
 	}
-	if err := exec.Command(argv[0], argv[1:]...).Start(); err != nil {
+	cmd := exec.Command(argv[0], argv[1:]...)
+	if err := cmd.Start(); err != nil {
 		u.statusErr.SetText("launch: " + err.Error())
+		return
 	}
+	go func() { _ = cmd.Wait() }()
 }
 
 // confirmWOL gates Wake-on-LAN behind a dialog restating the authorization

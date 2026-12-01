@@ -94,6 +94,7 @@ type ui struct {
 	cancel         context.CancelFunc
 	started        time.Time
 	tickStop       chan struct{} // closed by finishScan to end the elapsed ticker goroutine
+	scanExited     chan struct{} // closed once scan.Run returns, after its name-cache save
 	currentSession *session.Session
 	scanDone       bool
 
@@ -106,9 +107,10 @@ type ui struct {
 	// table repaint coalescing: engine events fold into the store per event,
 	// but the sort+repaint is throttled so a fast scan costs O(events) store
 	// updates, not O(events x n log n) re-sorts. finishScan flushes.
-	lastRefresh time.Time
-	throttle    time.Duration
-	repaints    int // test hook: counts full refreshTable invocations
+	lastRefresh    time.Time
+	throttle       time.Duration
+	pendingRefresh bool // a throttled event has not been painted yet
+	repaints       int  // test hook: counts full refreshTable invocations
 
 	// table sorting (column index into tableColumns)
 	sortCol int
@@ -141,6 +143,7 @@ func Run() error {
 	u.win.Show()
 	u.maybeFirstRun()
 	a.Run()
+	u.stopScanAndWait(quitScanWait)
 	if job := u.qualityJob; job != nil {
 		job.cancel()
 		<-job.done
@@ -313,17 +316,52 @@ func (u *ui) refreshTable() {
 	u.updateEmptyHint()
 	u.refreshConnectionInventory()
 	u.lastRefresh = time.Now()
+	u.pendingRefresh = false
 	u.repaints++
 }
 
 // maybeRefreshTable updates only the empty-state hint inside the throttle
-// window. The next full refresh, including finishScan, renders the inventory.
+// window and marks the table as pending. flushPendingRefresh, the next
+// event, or finishScan renders the inventory.
 func (u *ui) maybeRefreshTable() {
 	if u.throttle > 0 && time.Since(u.lastRefresh) < u.throttle {
+		u.pendingRefresh = true
 		u.updateEmptyHint()
 		return
 	}
 	u.refreshTable()
+}
+
+// flushPendingRefresh paints a throttled update once its window has passed.
+// Progress events and the elapsed ticker call it, so the last host found
+// before a long run of unanswered addresses still appears during the scan.
+func (u *ui) flushPendingRefresh() {
+	if u.pendingRefresh {
+		u.maybeRefreshTable()
+	}
+}
+
+// quitScanWait bounds how long quitting waits for a cancelled scan to
+// unwind. The engine normally returns well under a second.
+const quitScanWait = 5 * time.Second
+
+// stopScanAndWait cancels a running scan and waits up to limit for scan.Run
+// to return, so its deferred hostname-cache save completes before the
+// process exits. It reports whether the engine returned in time.
+func (u *ui) stopScanAndWait(limit time.Duration) bool {
+	cancel, exited := u.cancel, u.scanExited
+	if cancel == nil || exited == nil {
+		return true
+	}
+	cancel()
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
+	select {
+	case <-exited:
+		return true
+	case <-timer.C:
+		return false
+	}
 }
 
 // mainMenu builds File, Tools and Help. Internet Quality is macOS-only.
@@ -527,7 +565,7 @@ func (u *ui) startScan(target netip.Prefix, ports []int, confirmed bool) {
 			select {
 			case <-ticker.C:
 				elapsed := time.Since(started).Round(time.Second)
-				fyne.Do(func() { u.statusElaps.SetText("Scanning · " + elapsed.String()) })
+				fyne.Do(func() { u.onScanTick(stop, elapsed) })
 			case <-stop:
 				return
 			}
@@ -546,8 +584,12 @@ func (u *ui) startScan(target netip.Prefix, ports []int, confirmed bool) {
 	u.scanDone = false
 	out := make(chan scan.Event, 64)
 	result := make(chan error, 1)
+	exited := make(chan struct{})
+	u.scanExited = exited
 	go func() {
-		result <- scan.Run(ctx, target, opts, out)
+		err := scan.Run(ctx, target, opts, out)
+		close(exited)
+		result <- err
 		close(out)
 	}()
 	go func() {
@@ -563,6 +605,18 @@ func (u *ui) startScan(target netip.Prefix, ports []int, confirmed bool) {
 	}()
 }
 
+// onScanTick runs on the UI thread for each elapsed-time tick. stop names
+// the scan that queued the tick: one queued just before finishScan, or by an
+// earlier scan, must not overwrite the final time, "Stopped", or a newer
+// scan's status.
+func (u *ui) onScanTick(stop chan struct{}, elapsed time.Duration) {
+	if stop == nil || u.tickStop != stop {
+		return
+	}
+	u.statusElaps.SetText("Scanning · " + elapsed.String())
+	u.flushPendingRefresh()
+}
+
 // applyEvent folds one engine event into the UI state. Store updates apply
 // per event (correctness-critical); repaints are throttled except for the
 // terminal events, which always flush so the settled state is exact.
@@ -576,6 +630,7 @@ func (u *ui) applyEvent(ev scan.Event) {
 		}
 	case scan.EventProgress:
 		u.progress.SetValue(ev.Progress)
+		u.flushPendingRefresh()
 		if u.currentSession != nil {
 			u.currentSession.Progress = ev.Progress
 		}
