@@ -41,7 +41,8 @@ type Options struct {
 //
 // Each dial goroutine is started only after it acquires a slot from lim, so
 // pending goroutines follow the dial budget rather than len(opts.Ports).
-// Duplicate ports are probed again; normalizing them is a separate change.
+// ParsePorts drops repeats before the CLI and GUI build this list. A
+// duplicate that reaches ScanHost directly is still probed again.
 func ScanHost(ctx context.Context, ip netip.Addr, opts Options, lim *Limiter, emit func(model.Port)) {
 	var wg sync.WaitGroup
 	var emitMu sync.Mutex
