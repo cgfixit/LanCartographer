@@ -591,9 +591,11 @@ Checks use a mixture of fakes, loopback listeners and real network/OS calls.
 Do not assume the whole suite is hermetic:
 
 - **Loopback fixtures.** Where a test needs a real answering socket, it
-  starts an HTTP server on `127.0.0.1:18080` (e.g.
-  `internal/cli/cli_test.go`). Loopback is in-process, deterministic, and
-  uses your own host. Full CLI scans may also invoke name resolution; a
+  listens on an ephemeral `127.0.0.1` port, for example `httpFixture` in
+  `internal/cli/cli_test.go` and `internal/probe/scan_test.go`. That port is
+  outside the service-label table, so an open answer exercises the
+  unknown-to-Web promotion. Loopback is in-process and uses your own host.
+  Full CLI scans may also invoke name resolution; a
   loopback target alone does not isolate every side effect. Environments
   that forbid binding loopback sockets, such as some agent sandboxes, fail
   these tests with `bind: operation not permitted`; that is the environment,
