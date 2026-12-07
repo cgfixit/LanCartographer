@@ -252,7 +252,7 @@ The main constraints are visible in [`internal/scan/engine.go`](https://github.c
 | [#22](https://github.com/cgfixit/LanCartographer/issues/22), product roadmap | Open. Its shipped list and owner decisions remain useful, but its open list still contains shipped #82, #83 and #84. | Product direction, phases 3 through 5, later identity/import decisions, and the new candidate gates. |
 | [#40](https://github.com/cgfixit/LanCartographer/issues/40), macOS diagnostics wave 2 | Open. Wi-Fi Link shipped through CoreWLAN. The owner rejected a native Cloudflare speed client, dropped nearby-channel counts and timed Wi-Fi sampling, and kept Path Trace. | Phase 1, in the owner-approved order. |
 | [#80](https://github.com/cgfixit/LanCartographer/issues/80), native Windows acceptance | Open. Windows 10 full matrix and Windows 11 smoke gate the first `v*` tag. | Phase 2 and the release decision. |
-| [#89](https://github.com/cgfixit/LanCartographer/issues/89), 23-finding audit | Open. Twenty-one findings are resolved on main. Findings 7 and 8 remain. | Phase 0. |
+| [#89](https://github.com/cgfixit/LanCartographer/issues/89), 23-finding audit | Open. Twenty-two findings are resolved on main. Finding 8 is not provable from the repo. | Phase 0. |
 | [#90](https://github.com/cgfixit/LanCartographer/issues/90), audit remediation plan | Open. It contains research, PR grouping and decisions D1 through D10. Only D2 is clearly evidenced as an owner choice acted on by #92. | Phase 0 implementation detail and pending decisions. |
 | [`docs/network-workbench-roadmap.md`](https://github.com/cgfixit/LanCartographer/blob/3181efb508d75dac65c48dc254b7aba8dec5c985/docs/network-workbench-roadmap.md) | Phases 0 through 2 describe shipped work. Phase 3 still needs Windows Connections, while other Windows diagnostics need separate admission. Phase 4 remains task-gated. Periodic Connections sampling and change highlighting are still unimplemented follow-ups. | Shipped-work removal, phases 3 through 5, and the deferred-boundary list. |
 
@@ -312,7 +312,7 @@ First update stale planning material in a documentation-only change:
 - PR #93 is on main. Early #89 comments still call that PR a draft.
 - Preserve dated research and verification records. Do not rewrite old records to make them look current.
 
-Findings 7 and 8 are still open. Finding 22 is resolved in #121.
+Finding 7 is resolved in the code. Finding 8 is not provable from the repo. Finding 22 is resolved in #121.
 
 | Cluster | Findings | Required outcome |
 |---|---|---|
