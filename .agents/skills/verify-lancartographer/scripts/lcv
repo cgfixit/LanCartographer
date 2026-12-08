@@ -4,8 +4,8 @@
 # and (with --gui) Xvfb display, so runs never share state. Evidence lives
 # outside the run directory and survives `lcv down`.
 #
-#   lcv up [--gui]            build, start fixture (+ Xvfb and app), print run id
-#   lcv env                   print the run's variables (eval "$(lcv env)")
+#   lcv up [--gui] [--tls8443] build, start fixture (+ Xvfb and app), print run id
+#   lcv env                   print export lines for the run (eval "$(lcv env)")
 #   lcv doctor                read-only: is this instance worth driving?
 #   lcv cli LABEL -- ARGS...  run the CLI binary, capture cmd/stdout/stderr/exit
 #   lcv gui SUBCOMMAND ...    drive the Xvfb GUI (see `lcv gui help`)
@@ -80,12 +80,15 @@ wait_for() { # wait_for SECONDS CMD...
   return 1
 }
 
-# tree_hash: fingerprint of the build inputs (HEAD plus uncommitted changes
-# outside docs and .agents). -overlay turns off Go's VCS stamping, so the
+# tree_hash: fingerprint of the build inputs (committed blobs plus
+# uncommitted changes, outside docs, .agents and Markdown). -overlay turns off Go's VCS stamping, so the
 # binary cannot report its own revision. Editing Markdown does not stale a run.
 tree_hash() {
   local spec=(-- . ':(exclude).agents' ':(exclude)docs' ':(exclude)*.md')
-  { git -C "$REPO" rev-parse HEAD
+  # Blob hashes of committed build inputs, so a commit that only touches
+  # docs or .agents does not stale a running instance.
+  # ls-tree takes no pathspec magic, so filter its paths instead.
+  { git -C "$REPO" ls-tree -r HEAD | grep -Ev $'\t(\\.agents/|docs/)|\\.md$' || true
     git -C "$REPO" status --porcelain=v1 --untracked-files=all "${spec[@]}"
     git -C "$REPO" diff HEAD "${spec[@]}"
     git -C "$REPO" ls-files --others --exclude-standard -z "${spec[@]}" | (cd "$REPO" && xargs -0 cat 2>/dev/null)
@@ -104,9 +107,45 @@ overlay_json() { # overlay_json OUT [gui]
   printf '{"Replace":{%s}}\n' "${entries[*]}" >"$out"
 }
 
+main_wid() { xdotool search --onlyvisible --name '^LanCartographer$' 2>/dev/null | tail -1; }
+
+# start_app LOGNAME: launch the GUI with the run's environment, record its
+# PID as APP_PID in run.env, wait until the main window is painted, then pin
+# it to 0,0 at GUI_W x GUI_H. Used by `up --gui` and `gui relaunch`.
+start_app() {
+  local log=$1
+  export DISPLAY
+  APPDATA="$APPDATA" XDG_RUNTIME_DIR="$RUN_DIR/xdg" LIBGL_ALWAYS_SOFTWARE=1 \
+    LCV_ACTION_RECORDER="$SCRIPTS/record-action" LCV_ACTION_LOG="$ACTION_LOG" \
+    "$GUI_BIN" >"$RUN_DIR/$log" 2>&1 &
+  local apid=$!
+  sed -i.bak "s/^APP_PID=.*/APP_PID=$apid/" "$RUN_DIR/run.env" && rm -f "$RUN_DIR/run.env.bak"
+  APP_PID=$apid
+  wait_for 30 xdotool search --onlyvisible --name '^LanCartographer$' || die "main window never mapped (see $RUN_DIR/$log)"
+  # Ready means painted, not just mapped: wait until the frame has detail.
+  local colors=0
+  for _ in $(seq 1 30); do
+    colors=$(import -window root png:- 2>/dev/null | convert png:- -format '%k' info: 2>/dev/null || echo 0)
+    [[ "$colors" -gt 200 ]] && break
+    sleep 0.5
+  done
+  [[ "$colors" -gt 200 ]] || die "window mapped but never painted"
+  local wid
+  wid=$(main_wid)
+  xdotool windowmove "$wid" 0 0 windowsize "$wid" "$GUI_W" "$GUI_H"
+  sleep 1
+}
+
 cmd_up() {
-  local gui=""
-  [[ "${1:-}" == --gui ]] && gui=gui
+  local gui="" tls8443=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --gui) gui=gui ;;
+      --tls8443) tls8443=--tls8443 ;;
+      *) die "usage: lcv up [--gui] [--tls8443]" ;;
+    esac
+    shift
+  done
   command -v go >/dev/null || die "go not on PATH"
   command -v python3 >/dev/null || die "python3 not on PATH"
   command -v openssl >/dev/null || die "openssl not on PATH"
@@ -134,7 +173,7 @@ cmd_up() {
       >"$run/gui-build.log" 2>&1 || { tail -20 "$run/gui-build.log" >&2; die "GUI build failed (needs libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev)"; }
   fi
 
-  python3 -I "$SCRIPTS/fixture.py" --dir "$run/fixture" >"$run/fixture/stdout.log" 2>&1 &
+  python3 -I "$SCRIPTS/fixture.py" --dir "$run/fixture" $tls8443 >"$run/fixture/stdout.log" 2>&1 &
   local fpid=$!
   wait_for 15 test -s "$run/fixture/fixture.json" || die "fixture did not become ready (see $run/fixture/stdout.log)"
   local js="$run/fixture/fixture.json"
@@ -161,6 +200,7 @@ HTTP_PORT=$(pyget http)
 TLS_PORT=$(pyget tls)
 TLS8443_PORT=$(pyget tls8443)
 SLOW_PORT=$(pyget slow)
+FULL_PORT=$(pyget full)
 CLOSED_PORT=$(pyget closed)
 FIXTURE_TITLE="$(pyget title)"
 ACTION_LOG=$run/actions.log
@@ -181,29 +221,13 @@ EOF
     done
     [[ -n "$xpid" ]] || die "no free X display in :90-:129"
     mkdir -p "$run/xdg"; chmod 700 "$run/xdg"
-    DISPLAY=":$d" APPDATA="$run/appdata" XDG_RUNTIME_DIR="$run/xdg" LIBGL_ALWAYS_SOFTWARE=1 \
-      LCV_ACTION_RECORDER="$SCRIPTS/record-action" LCV_ACTION_LOG="$run/actions.log" \
-      "$run/bin/lancartographer" >"$run/app.log" 2>&1 &
-    local apid=$!
     {
       echo "DISPLAY=:$d"
       echo "XVFB_PID=$xpid"
-      echo "APP_PID=$apid"
+      echo "APP_PID="
     } >>"$run/run.env"
-    export DISPLAY=":$d"
-    wait_for 30 xdotool search --onlyvisible --name '^LanCartographer$' || die "main window never mapped (see $run/app.log)"
-    # Ready means painted, not just mapped: wait until the frame has detail.
-    local colors=0
-    for _ in $(seq 1 30); do
-      colors=$(import -window root png:- 2>/dev/null | convert png:- -format '%k' info: 2>/dev/null || echo 0)
-      [[ "$colors" -gt 200 ]] && break
-      sleep 0.5
-    done
-    [[ "$colors" -gt 200 ]] || die "window mapped but never painted"
-    local wid
-    wid=$(xdotool search --onlyvisible --name '^LanCartographer$' | head -1)
-    xdotool windowmove "$wid" 0 0 windowsize "$wid" "$GUI_W" "$GUI_H"
-    sleep 1
+    RUN_DIR=$run APPDATA=$run/appdata GUI_BIN=$run/bin/lancartographer ACTION_LOG=$run/actions.log \
+      DISPLAY=":$d" start_app app.log
   fi
 
   {
@@ -214,14 +238,14 @@ EOF
     echo "os: $(uname -srm)"
     echo "mode: ${gui:-cli}"
     echo "started: $(date -u +%FT%TZ)"
-    grep -E '^(HTTP|TLS|TLS8443|SLOW|CLOSED)_PORT=' "$run/run.env"
+    grep -E '^(HTTP|TLS|TLS8443|SLOW|FULL|CLOSED)_PORT=' "$run/run.env"
   } >"$ev/meta.txt"
 
   say "ready: run=$id evidence=$ev"
   echo "export LCV_RUN=$id"
 }
 
-cmd_env() { resolve_run; cat "$RUNS/$LCV_RUN/run.env"; }
+cmd_env() { resolve_run; sed -e '/^[A-Z_0-9]*=/s/^/export /' "$RUNS/$LCV_RUN/run.env"; }
 
 cmd_doctor() {
   resolve_run
@@ -240,9 +264,9 @@ cmd_doctor() {
   [[ "$APPDATA" == "$RUN_DIR"/* ]] && ok "APPDATA is run-private: $APPDATA" || bad "APPDATA $APPDATA is not under the run dir"
   pid_is_ours "$FIXTURE_PID" "$SCRIPTS/fixture.py" && ok "fixture pid $FIXTURE_PID is ours" || bad "fixture pid $FIXTURE_PID not running"
   local p
-  for p in HTTP_PORT TLS_PORT SLOW_PORT TLS8443_PORT; do
+  for p in HTTP_PORT TLS_PORT SLOW_PORT FULL_PORT TLS8443_PORT; do
     if [[ $p == TLS8443_PORT && -z "${!p}" ]]; then
-      echo "INFO  TLS8443_PORT unset: 8443 was taken, so scan-side certificate checks are unavailable in this run"
+      echo "INFO  TLS8443_PORT unset: not requested (lcv up --tls8443) or 8443 was taken; scan-side certificate checks are unavailable"
       continue
     fi
     [[ "$(listening_pid "${!p}")" == "$FIXTURE_PID" ]] && ok "$p ${!p} listens, owned by the fixture" || bad "$p ${!p} not owned by fixture pid $FIXTURE_PID"
@@ -251,10 +275,18 @@ cmd_doctor() {
   if [[ -n "${APP_PID:-}" ]]; then
     pid_is_ours "$XVFB_PID" "Xvfb $DISPLAY" && ok "Xvfb $DISPLAY pid $XVFB_PID is ours" || bad "Xvfb $DISPLAY not running"
     pid_is_ours "$APP_PID" "$GUI_BIN" && ok "app pid $APP_PID runs $GUI_BIN" || bad "app pid $APP_PID not running (see $RUN_DIR/app.log)"
-    DISPLAY=$DISPLAY xdotool search --onlyvisible --name '^LanCartographer$' >/dev/null 2>&1 \
-      && ok "main window visible on $DISPLAY" || bad "main window not found on $DISPLAY"
+    local mw geo
+    mw=$(DISPLAY=$DISPLAY main_wid || true)
+    if [[ -n "$mw" ]]; then
+      ok "main window visible on $DISPLAY"
+      geo=$(DISPLAY=$DISPLAY xdotool getwindowgeometry --shell "$mw" | awk -F= '/^(X|Y|WIDTH|HEIGHT)=/{printf "%s ", $2}')
+      [[ "$geo" == "0 0 $GUI_W $GUI_H " ]] && ok "main window pinned at 0,0 ${GUI_W}x${GUI_H}" \
+        || bad "main window geometry is x y w h = $geo; coordinates are off (lcv gui repin)"
+    else
+      bad "main window not found on $DISPLAY (after File > Quit use lcv gui relaunch)"
+    fi
   fi
-  echo "INFO  fixture events so far: $(wc -l <"$FIXTURE_LOG" | tr -d ' ') (lcv fixture-log)"
+  echo "INFO  fixture events so far: $(wc -l <"$FIXTURE_LOG" | tr -d ' '), including the 'ready' line (lcv fixture-log)"
   echo "INFO  evidence: $EVIDENCE_DIR"
   return $fail
 }
@@ -267,7 +299,10 @@ cmd_cli() {
   local out="$EVIDENCE_DIR/$label" before after code=0
   before=$(wc -l <"$FIXTURE_LOG")
   printf '%q ' "lancartographer-cli" "$@" >"$out.cmd"; echo >>"$out.cmd"
-  APPDATA="$APPDATA" "$CLI_BIN" "$@" >"$out.stdout" 2>"$out.stderr" || code=$?
+  # Relative paths (--json out.json, --expect x.json) resolve in
+  # EVIDENCE_DIR/files, which survives lcv down; never in the repo.
+  mkdir -p "$EVIDENCE_DIR/files"
+  (cd "$EVIDENCE_DIR/files" && APPDATA="$APPDATA" "$CLI_BIN" "$@") >"$out.stdout" 2>"$out.stderr" || code=$?
   echo "$code" >"$out.exit"
   after=$(wc -l <"$FIXTURE_LOG")
   sed -n "$((before + 1)),${after}p" "$FIXTURE_LOG" >"$out.fixture"
@@ -275,75 +310,129 @@ cmd_cli() {
   return "$code"
 }
 
-gui_wid() { # gui_wid [TITLE]
-  local title=${1:-LanCartographer}
-  DISPLAY=$DISPLAY xdotool search --onlyvisible --name "^${title}\$" | head -1
+# gui_wid [TITLE]: newest visible window whose title is TITLE or starts with
+# "TITLE " (Tools windows are titled "<Name> — LanCartographer"). Prints
+# nothing when none matches; callers report that.
+gui_wid() {
+  local title=${1:-LanCartographer} re
+  if [[ "$title" == LanCartographer ]]; then re='^LanCartographer$'; else re="^${title}( |\$)"; fi
+  DISPLAY=$DISPLAY xdotool search --onlyvisible --name "$re" 2>/dev/null | tail -1 || true
+}
+
+need_wid() { # need_wid TITLE -> sets WID or dies with the visible windows
+  WID=$(gui_wid "$1")
+  [[ -n "$WID" ]] || die "no visible window '$1' (visible: $(cmd_gui_windows | cut -d' ' -f2- | cut -c1-60 | paste -sd ';' -))"
+}
+
+focus_wid() { # raise and focus; there is no window manager under Xvfb
+  xdotool windowraise "$1" 2>/dev/null || true
+  xdotool windowactivate --sync "$1" 2>/dev/null || xdotool windowfocus --sync "$1" 2>/dev/null || true
+}
+
+cmd_gui_windows() {
+  local w
+  for w in $(xdotool search --onlyvisible --name '.' 2>/dev/null); do
+    echo "$w $(xdotool getwindowname "$w") $(xdotool getwindowgeometry "$w" | tail -n +2 | tr -s ' \n' ' ')"
+  done
 }
 
 cmd_gui() {
   resolve_run
-  [[ -n "${APP_PID:-}" ]] || die "this run has no GUI (lcv up --gui)"
+  [[ -n "${GUI_BIN:-}" ]] || die "this run has no GUI (lcv up --gui)"
   export DISPLAY
   local sub=${1:-help}; shift || true
   local win=LanCartographer
   if [[ "${1:-}" == --win ]]; then win=$2; shift 2; fi
-  local wid
   case "$sub" in
     click|rclick|dclick)
       [[ $# -eq 2 ]] || die "usage: lcv gui $sub [--win TITLE] X Y"
-      wid=$(gui_wid "$win"); [[ -n "$wid" ]] || die "no visible window '$win'"
+      need_wid "$win"; focus_wid "$WID"
       local btn=1 reps=1
       [[ $sub == rclick ]] && btn=3
       [[ $sub == dclick ]] && reps=2
-      xdotool windowactivate --sync "$wid" 2>/dev/null || xdotool windowfocus --sync "$wid"
-      xdotool mousemove --window "$wid" "$1" "$2" sleep 0.15 click --repeat "$reps" --delay 120 "$btn"
+      xdotool mousemove --window "$WID" "$1" "$2" sleep 0.15 click --repeat "$reps" --delay 120 "$btn"
       sleep 0.4 ;;
-    type)
-      [[ $# -eq 1 ]] || die "usage: lcv gui type [--win TITLE] TEXT"
-      xdotool type --delay 30 -- "$1"; sleep 0.3 ;;
-    key)
-      [[ $# -ge 1 ]] || die "usage: lcv gui key KEY... (xdotool names: Return Tab Escape ctrl+a BackSpace)"
-      xdotool key --delay 80 "$@"; sleep 0.3 ;;
     fill)
       [[ $# -eq 3 ]] || die "usage: lcv gui fill [--win TITLE] X Y TEXT"
-      wid=$(gui_wid "$win"); [[ -n "$wid" ]] || die "no visible window '$win'"
-      xdotool windowactivate --sync "$wid" 2>/dev/null || true
-      xdotool mousemove --window "$wid" "$1" "$2" click 1 sleep 0.2 key ctrl+a BackSpace
+      need_wid "$win"; focus_wid "$WID"
+      xdotool mousemove --window "$WID" "$1" "$2" click 1 sleep 0.2 key ctrl+a BackSpace
       xdotool type --delay 30 -- "$3"; sleep 0.3 ;;
+    type)
+      [[ $# -eq 1 ]] || die "usage: lcv gui type [--win TITLE] TEXT"
+      if [[ "$win" != LanCartographer ]]; then need_wid "$win"; focus_wid "$WID"; fi
+      xdotool type --delay 30 -- "$1"; sleep 0.3 ;;
+    key)
+      [[ $# -ge 1 ]] || die "usage: lcv gui key [--win TITLE] KEY... (xdotool names: Return Tab Escape ctrl+a BackSpace)"
+      need_wid "$win"; focus_wid "$WID"
+      xdotool key --delay 80 "$@"; sleep 0.3 ;;
+    scroll)
+      [[ $# -ge 3 ]] || die "usage: lcv gui scroll [--win TITLE] X Y up|down [CLICKS]"
+      need_wid "$win"; focus_wid "$WID"
+      local b=5; [[ $3 == up ]] && b=4
+      xdotool mousemove --window "$WID" "$1" "$2" click --repeat "${4:-5}" --delay 60 "$b"; sleep 0.4 ;;
+    drag)
+      [[ $# -eq 4 ]] || die "usage: lcv gui drag [--win TITLE] X1 Y1 X2 Y2"
+      need_wid "$win"; focus_wid "$WID"
+      xdotool mousemove --window "$WID" "$1" "$2" sleep 0.2 mousedown 1 sleep 0.2 \
+        mousemove --window "$WID" "$3" "$4" sleep 0.3 mouseup 1; sleep 0.4 ;;
+    raise)
+      need_wid "$win"; focus_wid "$WID"; echo "raised $WID $(xdotool getwindowname "$WID")" ;;
+    repin)
+      need_wid LanCartographer
+      xdotool windowmove "$WID" 0 0 windowsize "$WID" "$GUI_W" "$GUI_H"; sleep 0.8
+      echo "main window pinned to 0,0 ${GUI_W}x${GUI_H}" ;;
     shot)
       [[ $# -eq 1 ]] || die "usage: lcv gui shot [--win TITLE] LABEL"
       local f="$EVIDENCE_DIR/$1.png"
+      need_wid "$win"
       if [[ "$win" == LanCartographer ]]; then
-        import -window root -crop "${GUI_W}x${GUI_H}+0+0" "$f"
+        # Crop the screen at the main window's real geometry, so a window
+        # the app widened is not cut off. Anything stacked on top shows.
+        # shellcheck disable=SC2034 # set by eval
+        local X Y WIDTH HEIGHT SCREEN WINDOW
+        eval "$(xdotool getwindowgeometry --shell "$WID")"
+        import -window root -crop "${WIDTH}x${HEIGHT}+${X}+${Y}" +repage "$f"
+        [[ "$WIDTH" == "$GUI_W" && "$HEIGHT" == "$GUI_H" ]] \
+          || say "warning: main window is ${WIDTH}x${HEIGHT}, not ${GUI_W}x${GUI_H}; coordinates may be off (lcv gui repin)"
       else
-        wid=$(gui_wid "$win"); [[ -n "$wid" ]] || die "no visible window '$win'"
-        import -window "$wid" "$f"
+        focus_wid "$WID"; sleep 0.3
+        import -window "$WID" "$f"
       fi
       echo "$f" ;;
     windows)
-      local w
-      for w in $(xdotool search --onlyvisible --name '.' 2>/dev/null); do
-        echo "$w $(xdotool getwindowname "$w") $(xdotool getwindowgeometry "$w" | tr '\n' ' ')"
-      done ;;
+      cmd_gui_windows ;;
     wait)
       [[ $# -eq 1 ]] || die "usage: lcv gui wait TITLE"
-      wait_for 15 xdotool search --onlyvisible --name "^$1\$" || die "window '$1' did not appear"
+      wait_for 15 test -n "$(gui_wid "$1")" || die "window '$1' did not appear"
       echo "window '$1' visible" ;;
+    relaunch)
+      if pid_is_ours "${APP_PID:-}" "$GUI_BIN"; then die "app pid $APP_PID is still running; quit it first (File > Quit)"; fi
+      start_app "app-$(date +%H%M%S).log"
+      echo "relaunched app pid $APP_PID on the same APPDATA" ;;
     actions)
       cat "$ACTION_LOG" 2>/dev/null || echo "(no actions recorded)" ;;
     help|*)
-      cat <<'EOF'
-lcv gui click   [--win TITLE] X Y      left click at window-relative X,Y
-lcv gui rclick  [--win TITLE] X Y      right click (context menus)
-lcv gui dclick  [--win TITLE] X Y      double click
-lcv gui fill    [--win TITLE] X Y TEXT click a field, select all, delete, type TEXT
-lcv gui type    TEXT                   type into the focused widget
-lcv gui key     KEY...                 xdotool key names: Return Tab Escape ctrl+a
-lcv gui shot    [--win TITLE] LABEL    screenshot to EVIDENCE_DIR/LABEL.png
-lcv gui windows                        list visible X windows with geometry
-lcv gui wait    TITLE                  wait up to 15 s for a window titled TITLE
-lcv gui actions                        Ping/Browser/Explorer argv the shim recorded
-EOF
+      cat <<'HELP'
+Every subcommand takes --win TITLE first to target a Tools window; TITLE
+matches the whole title or its start ("Check Service" matches
+"Check Service — LanCartographer"). Default: the main window.
+lcv gui click   [--win T] X Y           left click at window-relative X,Y
+lcv gui rclick  [--win T] X Y           right click (context menus)
+lcv gui dclick  [--win T] X Y           double click
+lcv gui fill    [--win T] X Y TEXT      click a field, select all, delete, type TEXT
+lcv gui type    [--win T] TEXT          type into the focused widget
+lcv gui key     [--win T] KEY...        xdotool key names: Return Tab Escape ctrl+a
+lcv gui scroll  [--win T] X Y up|down [N]  mouse-wheel N clicks (default 5)
+lcv gui drag    [--win T] X1 Y1 X2 Y2   press, move, release (split dividers)
+lcv gui raise   [--win T]               raise and focus (no window manager here)
+lcv gui repin                           move the main window back to 0,0 1280x760
+lcv gui shot    [--win T] LABEL         screenshot to EVIDENCE_DIR/LABEL.png
+lcv gui windows                         list visible X windows with geometry
+lcv gui wait    TITLE                   wait up to 15 s for a window
+lcv gui relaunch                        after File > Quit: start the app again on
+                                        the same APPDATA; updates APP_PID
+lcv gui actions                         Ping/Browser/Files argv the shim recorded
+HELP
       ;;
   esac
 }
@@ -375,7 +464,8 @@ cmd_down() {
   stop_pid "$FIXTURE_PID" "$SCRIPTS/fixture.py" fixture
   cp "$FIXTURE_LOG" "$EVIDENCE_DIR/fixture.log" 2>/dev/null || true
   [[ -f "$ACTION_LOG" ]] && cp "$ACTION_LOG" "$EVIDENCE_DIR/actions.log"
-  [[ -f "$RUN_DIR/app.log" ]] && cp "$RUN_DIR/app.log" "$EVIDENCE_DIR/app.log"
+  local f
+  for f in "$RUN_DIR"/app*.log; do [[ -f "$f" ]] && cp "$f" "$EVIDENCE_DIR/"; done
   echo "stopped: $(date -u +%FT%TZ)" >>"$EVIDENCE_DIR/meta.txt"
   case "$RUN_DIR" in "$RUNS"/?*) rm -rf "$RUN_DIR" ;; *) die "refusing to remove $RUN_DIR" ;; esac
   say "removed $RUN_DIR (binaries, APPDATA, certs, Xvfb state)"

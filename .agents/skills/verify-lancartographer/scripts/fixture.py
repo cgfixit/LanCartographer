@@ -5,10 +5,15 @@ Binds 127.0.0.1 only and never contacts anything. It starts:
 
   http    plain HTTP, page title "LanCartographer fixture"
   tls     HTTPS with a self-signed certificate (untrusted by design)
-  tls8443 the same certificate on 127.0.0.1:8443 when that port is free.
-          The scan engine only tries HTTPS on 443 and 8443, so certificate
-          expiry and trust in scan results need this one. Null if taken.
-  slow    accepts TCP and never answers (timeouts and Stop)
+  tls8443 with --tls8443 only: the same certificate on 127.0.0.1:8443 when
+          that port is free (null if taken). The scan engine only tries
+          HTTPS on 443 and 8443, so scan-side certificate checks need it.
+          8443 is shared by every run in the machine, and every scan's
+          liveness sweep dials it, so it is opt-in: a run that holds it
+          also logs other runs' sweeps.
+  slow    accepts TCP and never answers (HTTP timeouts, Stop)
+  full    listens with a full accept queue and never accepts, so a new
+          connect gets no answer: the port state "timeout". Not logged.
   closed  a port reserved and released, so a connect is refused
 
 Every accepted TCP connection and HTTP request is appended to
@@ -113,6 +118,30 @@ def silent_listener(name):
     return srv.getsockname()[1]
 
 
+def full_listener():
+    """A listener whose accept queue is already full.
+
+    listen(0) leaves room for about one pending connection; the fixture
+    fills it with its own connects and never accepts. The kernel then drops
+    new SYNs, so a client's connect times out instead of being refused.
+    """
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(0)
+    port = srv.getsockname()[1]
+    fillers = []
+    for _ in range(4):
+        c = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        c.setblocking(False)
+        try:
+            c.connect(("127.0.0.1", port))
+        except (BlockingIOError, OSError):
+            pass
+        fillers.append(c)
+    time.sleep(0.2)
+    return port, (srv, fillers)  # keep references alive
+
+
 def released_port():
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.bind(("127.0.0.1", 0))
@@ -139,6 +168,8 @@ def main():
     global _log_path
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", required=True, help="run-private fixture directory")
+    ap.add_argument("--tls8443", action="store_true",
+                    help="also serve TLS on 127.0.0.1:8443 (shared port; opt-in)")
     args = ap.parse_args()
     os.makedirs(args.dir, exist_ok=True)
     _log_path = os.path.join(args.dir, "fixture.log")
@@ -148,14 +179,17 @@ def main():
     http_srv = LoggingServer("http")
     tls_srv = LoggingServer("tls", ctx)
     servers = [http_srv, tls_srv]
-    try:
-        tls8443 = LoggingServer("tls8443", ctx, 8443)
-        servers.append(tls8443)
-    except OSError:
-        tls8443 = None
+    tls8443 = None
+    if args.tls8443:
+        try:
+            tls8443 = LoggingServer("tls8443", ctx, 8443)
+            servers.append(tls8443)
+        except OSError:
+            tls8443 = None
     for srv in servers:
         threading.Thread(target=srv.serve_forever, daemon=True).start()
     slow = silent_listener("slow")
+    full, _keep = full_listener()
     closed = released_port()
 
     state = {
@@ -164,6 +198,7 @@ def main():
         "tls": tls_srv.server_address[1],
         "tls8443": tls8443.server_address[1] if tls8443 else None,
         "slow": slow,
+        "full": full,
         "closed": closed,
         "title": TITLE,
         "log": _log_path,
@@ -172,7 +207,7 @@ def main():
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(state, f)
     os.replace(tmp, os.path.join(args.dir, "fixture.json"))
-    log("ready", **{k: state[k] for k in ("http", "tls", "tls8443", "slow", "closed")})
+    log("ready", **{k: state[k] for k in ("http", "tls", "tls8443", "slow", "full", "closed")})
 
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
