@@ -17,8 +17,9 @@ const (
 )
 
 // smbutilPath is Apple's SMB client. Like /sbin/ping and /usr/sbin/arp, it
-// runs from a fixed path and is never looked up through PATH.
-const smbutilPath = "/usr/bin/smbutil"
+// runs from a fixed path and is never looked up through PATH. It is a
+// variable only so this package's tests can run an owned fixture.
+var smbutilPath = "/usr/bin/smbutil"
 
 // smbutilViewCommand is the executable and argv for one share listing. -N
 // keeps smbutil from asking for a password on the terminal during a CLI scan.
