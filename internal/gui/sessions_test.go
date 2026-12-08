@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/local/lancartographer/internal/appdata"
 	"github.com/local/lancartographer/internal/favorites"
 	"github.com/local/lancartographer/internal/model"
 	"github.com/local/lancartographer/internal/probe"
@@ -68,22 +69,26 @@ func TestLoadFavoritesPreservesStateWithoutIPv4Rows(t *testing.T) {
 		}
 	}
 	check("No saved favorites")
-	if err := favorites.Save([]model.Host{}); err != nil {
+	path, err := appdata.Path("favorites.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := appdata.WriteFile(path, []byte("[]\n")); err != nil {
 		t.Fatal(err)
 	}
 	check("No saved favorites")
-	if err := favorites.Save([]model.Host{host("::1")}); err != nil {
+	if err := favorites.Save([]model.Host{host("::1")}, true); err != nil {
 		t.Fatal(err)
 	}
 	check("Skipped 1 non-IPv4 favorite")
-	if err := favorites.Save([]model.Host{h, host("::1")}); err != nil {
+	if err := favorites.Save([]model.Host{h, host("::1")}, true); err != nil {
 		t.Fatal(err)
 	}
 	u.onLoadFavorites()
 	if u.currentSession != nil || len(u.sorted) != 1 || u.sorted[0].IP != h.IP || u.statusErr.Text != "Skipped 1 non-IPv4 favorite" {
 		t.Fatal("mixed favorites did not replace inventory with IPv4 rows and report the skip")
 	}
-	if err := favorites.Save([]model.Host{h}); err != nil {
+	if err := favorites.Save([]model.Host{h}, true); err != nil {
 		t.Fatal(err)
 	}
 	u.onLoadFavorites()

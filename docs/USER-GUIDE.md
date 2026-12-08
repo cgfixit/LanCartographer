@@ -30,12 +30,15 @@ evidence. For CLI flags and examples, see the [CLI reference](../README.md#cli-r
    scan, or `Stopped · 2s`; the progress bar appears only while scanning.
 3. Use **File → Export…** for a raw inventory in CSV or JSON. Enter an absolute
    path ending in `.csv` or `.json` and confirm replacement if it exists. A
-   failed write leaves the prior export intact. **File → Save Favorites** and
-   **Load Favorites** keep IPv4 hosts for later viewing. Load reports the number
-   of skipped non-IPv4 entries. If the file is missing, empty, or contains no
-   IPv4 hosts, your inventory, selection and scan snapshot stay in place.
-   Replacing the inventory clears the snapshot because favorites lack scan
-   coverage. Stop an active scan before loading favorites.
+   failed write leaves the prior export intact.
+4. Use **File → Save Favorites** to keep the current inventory. An empty
+   inventory cannot replace saved favorites. For an existing favorites file,
+   choose **Yes** to replace it or **No** to keep it. The status bar shows how
+   many favorites were saved.
+5. Stop an active scan before choosing **File → Load Favorites**. Loading
+   restores saved IPv4 hosts and reports skipped entries. If there are no IPv4
+   hosts to load, your inventory, selection, and scan snapshot stay in place.
+   Loading saved hosts clears the scan snapshot.
 
 ### Choose ports for a development service
 

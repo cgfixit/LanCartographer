@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -13,6 +14,11 @@ import (
 
 	"github.com/local/lancartographer/internal/appdata"
 	"github.com/local/lancartographer/internal/model"
+)
+
+var (
+	ErrEmpty  = errors.New("nothing to save: the inventory is empty")
+	ErrExists = errors.New("saved favorites already exist")
 )
 
 // path returns the favorites file location for the current user.
@@ -43,16 +49,36 @@ func Load() ([]model.Host, int, error) {
 	return hosts, total - len(hosts), nil
 }
 
-// Save writes hosts as indented JSON through appdata.WriteFile, so a crash
-// or power loss mid-write leaves the previous favorites.json in place.
-func Save(hosts []model.Host) error {
+// Save persists a nonempty inventory through the appdata writer. Callers must
+// explicitly allow replacement of an existing favorites file.
+func Save(hosts []model.Host, replace bool) error {
+	if len(hosts) == 0 {
+		return ErrEmpty
+	}
 	p, err := path()
 	if err != nil {
 		return err
+	}
+	info, err := os.Lstat(p)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return err
+	case !info.Mode().IsRegular():
+		return fmt.Errorf("favorites destination is not a regular file: %s", p)
+	case !replace:
+		return ErrExists
 	}
 	var buf bytes.Buffer
 	if err := model.WriteJSON(&buf, hosts); err != nil {
 		return err
 	}
-	return appdata.WriteFile(p, buf.Bytes())
+	if replace {
+		return appdata.WriteFile(p, buf.Bytes())
+	}
+	err = appdata.WriteNewFile(p, buf.Bytes())
+	if errors.Is(err, fs.ErrExist) {
+		return ErrExists
+	}
+	return err
 }
