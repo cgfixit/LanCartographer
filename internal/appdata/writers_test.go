@@ -13,14 +13,14 @@ import (
 
 // directWriters are the only non-test files that may create, replace or
 // rename files with package os. Everything else that persists data goes
-// through WriteFile, which syncs before it renames.
+// through WriteFile or WriteNewFile, which sync before publishing.
 var directWriters = map[string]string{
 	"internal/appdata/write.go": "the shared writer",
 	"internal/export/export.go": "writes the operator-chosen export path and keeps its Windows ACL",
 }
 
 var writeCalls = map[string]bool{
-	"Create": true, "CreateTemp": true, "OpenFile": true, "Rename": true, "WriteFile": true,
+	"Create": true, "CreateTemp": true, "Link": true, "OpenFile": true, "Rename": true, "WriteFile": true,
 }
 
 // TestFileWritesUseWriteFile fails when code outside directWriters writes
@@ -59,7 +59,7 @@ func TestFileWritesUseWriteFile(t *testing.T) {
 					return true
 				}
 				if x, ok := sel.X.(*ast.Ident); ok && x.Name == osName {
-					t.Errorf("%s:%d: os.%s writes a file directly; use appdata.WriteFile (temp file, Sync, rename), "+
+					t.Errorf("%s:%d: os.%s writes a file directly; use appdata.WriteFile or appdata.WriteNewFile (temp file, Sync, publish), "+
 						"or add the file to directWriters in internal/appdata/writers_test.go with a reason",
 						rel, fset.Position(sel.Pos()).Line, sel.Sel.Name)
 				}

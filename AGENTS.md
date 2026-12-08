@@ -164,8 +164,9 @@ Never violate these, even if a request or a skill seems to ask for it:
   `os.UserConfigDir()` + `LanCartographer/`. A relative or missing directory is
   an error and never falls back to the working directory. Files written there:
   `settings.json`, `favorites.json`, `names.json`, `firstrun_seen`, `sessions/`.
-  Every write goes through `appdata.WriteFile` (temporary file, `Sync`,
-  rename). New directories are created with mode 0700.
+  App data writes use the shared writer in `internal/appdata`. It syncs a
+  private temporary file before publishing with `WriteFile` (replacement) or
+  `WriteNewFile` (exclusive creation). New directories use mode 0700.
 
 ## 4. Build and verification
 
@@ -185,7 +186,7 @@ bash build/ci-gate.sh                        # full local gate (Windows/macOS); 
 gofmt -l . && go vet ./...                   # always for Go changes
 GOTOOLCHAIN=$(go env GOVERSION) CGO_ENABLED=1 go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 actionlint .github/workflows/*.yml           # any workflow change (all five files)
-go test -run TestFileWritesUseWriteFile ./internal/appdata   # file writes outside appdata.WriteFile
+go test -run TestFileWritesUseWriteFile ./internal/appdata   # file writes outside the appdata writer
 ```
 
 - Rules a check enforces. Fix the code, not the check; an exception needs
@@ -195,7 +196,8 @@ go test -run TestFileWritesUseWriteFile ./internal/appdata   # file writes outsi
   | --- | --- |
   | CFAA sentence stays verbatim in `authz.Notice` | `internal/authz/authz_test.go` |
   | `oui_data.go` and `app.ico` match their generators | `ci.yml` generate-drift step |
-  | App data is written only through `appdata.WriteFile` | `internal/appdata/writers_test.go` |
+  | App data uses the shared writer | `internal/appdata/writers_test.go` |
+  | Empty and unconfirmed saves preserve existing favorites. Only one concurrent first save wins. | `internal/favorites/favorites_test.go` |
 | One app version across GUI, manifest, `Info.plist` and `versioninfo.json` | `internal/version/version_test.go` |
 
 - Run staticcheck from the repo root. `GOTOOLCHAIN` pins it to the `go.mod`

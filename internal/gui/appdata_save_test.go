@@ -26,7 +26,7 @@ func TestAppDataSaveCleanup(t *testing.T) {
 			if replace {
 				ip = netip.MustParseAddr("192.0.2.2")
 			}
-			return favorites.Save([]model.Host{{IP: ip}})
+			return favorites.Save([]model.Host{{IP: ip}}, replace)
 		}, "192.0.2.1", "192.0.2.2"},
 		{"names.json", func(replace bool) error {
 			name := "original"

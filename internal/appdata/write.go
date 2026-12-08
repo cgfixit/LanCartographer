@@ -11,6 +11,16 @@ import (
 // On any failure the previous file is left untouched and the temporary file
 // is removed.
 func WriteFile(path string, data []byte) error {
+	return writeFile(path, data, os.Rename)
+}
+
+// WriteNewFile publishes a complete file only if path does not exist.
+// Like WriteFile, it syncs a private temporary file before publishing it.
+func WriteNewFile(path string, data []byte) error {
+	return writeFile(path, data, os.Link)
+}
+
+func writeFile(path string, data []byte, publish func(string, string) error) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -30,5 +40,5 @@ func WriteFile(path string, data []byte) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	return os.Rename(f.Name(), path)
+	return publish(f.Name(), path)
 }

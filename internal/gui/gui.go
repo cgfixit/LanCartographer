@@ -8,6 +8,7 @@ package gui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"image/color"
 	"net/netip"
@@ -675,11 +676,33 @@ func (u *ui) onStop() {
 
 // onSaveFavorites persists the current inventory as favorites.
 func (u *ui) onSaveFavorites() {
-	if err := favorites.Save(u.store.snapshot()); err != nil {
+	hosts := u.store.snapshot()
+	saved := func() { u.statusErr.SetText("Saved " + plural(len(hosts), "favorite")) }
+	err := favorites.Save(hosts, false)
+	switch {
+	case err == nil:
+		saved()
+	case errors.Is(err, favorites.ErrEmpty):
+		u.statusErr.SetText("Nothing to save: the inventory is empty")
+	case errors.Is(err, favorites.ErrExists):
+		old, skipped, readErr := favorites.Load()
+		message := "Replace saved favorites with " + plural(len(hosts), "host") + "?"
+		if readErr == nil {
+			message = "Replace " + plural(len(old)+skipped, "saved favorite") + " with " + plural(len(hosts), "host") + "?"
+		}
+		dialog.ShowConfirm("Replace saved favorites?", message, func(yes bool) {
+			if !yes {
+				return
+			}
+			if err := favorites.Save(hosts, true); err != nil {
+				dialog.ShowError(err, u.win)
+				return
+			}
+			saved()
+		}, u.win)
+	default:
 		dialog.ShowError(err, u.win)
-		return
 	}
-	u.statusErr.SetText("")
 }
 
 // onLoadFavorites loads saved favorites into the table WITHOUT scanning.
