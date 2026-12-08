@@ -81,4 +81,4 @@ Preconditions:
 - #95 phase 4 plans Windows Connections. Until it lands, Windows has no `Connections…` entry and no `Filter connections to this address…`. Phase 3 (a one-shot CLI service check) does not add these tools to the CLI.
 - #102 moves inventory store ownership to the UI thread. That code feeds `Show in inventory`, so rerun the inventory link after it merges.
 - #89 notes that macOS 27 can withhold ARP entries, which leaves MAC and vendor blank. The Connections inventory link matches by IP and is unaffected. Do not read a blank MAC as a link failure.
-- PR #124 (Fyne 2.8.3 → 2.8.4) can shift layout. The Linux coordinates above (`75 13`, `127 13`, `190 45`, `640 493`, `230 167`) were measured on Fyne 2.8.3, so re-measure after it merges.
+- The Linux menu and row coordinates above (`75 13`, `127 13`, `230 167`) were re-measured on Fyne 2.8.4 (`a371767`) and are unchanged. Re-measure after the next Fyne bump.
