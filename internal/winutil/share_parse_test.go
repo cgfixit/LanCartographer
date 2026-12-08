@@ -87,10 +87,13 @@ func TestParseSMBUtilView(t *testing.T) {
 	}
 }
 
-func TestSMBUtilViewArgsSkipsPasswordPrompt(t *testing.T) {
-	got := smbutilViewArgs("192.0.2.10")
+func TestSMBUtilViewCommandUsesFixedPathWithoutPrompt(t *testing.T) {
+	path, args := smbutilViewCommand("192.0.2.10")
+	if path != "/usr/bin/smbutil" {
+		t.Fatalf("smbutilViewCommand path = %q, want /usr/bin/smbutil", path)
+	}
 	want := []string{"view", "-N", "//192.0.2.10"}
-	if !slices.Equal(got, want) {
-		t.Fatalf("smbutilViewArgs = %q, want %q", got, want)
+	if !slices.Equal(args, want) {
+		t.Fatalf("smbutilViewCommand args = %q, want %q", args, want)
 	}
 }

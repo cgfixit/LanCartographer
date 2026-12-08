@@ -402,7 +402,8 @@ The walk below is the actual call chain in the code, starting at
 
 7. **Share enumeration — only if 445 answered.** `probe.ListShares` calls
    `winutil.NetShareEnum`: the Windows implementation walks native
-   `ShareInfo1` records; macOS runs `smbutil view` with a five-second cap.
+   `ShareInfo1` records; macOS runs `/usr/bin/smbutil view` with a five-second
+   cap and a 64 KiB output cap.
    LanCartographer reads the macOS table by its byte columns so names such as
    `Team Files` keep their spaces. A long name with an ambiguous type
    boundary is skipped. Both platforms return the name, type

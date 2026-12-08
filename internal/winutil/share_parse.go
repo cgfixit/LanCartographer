@@ -16,10 +16,15 @@ const (
 	smbTypeSpecial = 0x80000000 // STYPE_SPECIAL: hidden admin share
 )
 
-// smbutilViewArgs is the argv for one share listing. -N keeps smbutil from
-// asking for a password on the terminal during a CLI scan.
-func smbutilViewArgs(ip string) []string {
-	return []string{"view", "-N", "//" + ip}
+// smbutilPath is Apple's SMB client. Like /sbin/ping and /usr/sbin/arp, it
+// runs from a fixed path and is never looked up through PATH. It is a
+// variable only so this package's tests can run an owned fixture.
+var smbutilPath = "/usr/bin/smbutil"
+
+// smbutilViewCommand is the executable and argv for one share listing. -N
+// keeps smbutil from asking for a password on the terminal during a CLI scan.
+func smbutilViewCommand(ip string) (path string, args []string) {
+	return smbutilPath, []string{"view", "-N", "//" + ip}
 }
 
 // smbutil prints the type left-aligned in an eight-byte field.
