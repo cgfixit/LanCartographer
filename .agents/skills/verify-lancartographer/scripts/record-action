@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""Linux GUI verification stand-in for Ping, Browser and Finder/Explorer.
+
+The overlay shim runs this with argv [kind, target...]. It appends one JSON
+line to $LCV_ACTION_LOG and exits 0. It opens nothing and sends nothing.
+"""
+import json
+import os
+import sys
+import time
+
+path = os.environ.get("LCV_ACTION_LOG")
+if path:
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"t": round(time.time(), 3), "argv": sys.argv[1:]}) + "\n")

@@ -7,7 +7,8 @@ Follow it literally. The notes below are only Claude Code-specific deltas.
 
 - Skills live in `.agents/skills/`, not `.claude/skills/`. Read the SKILL.md
   directly when AGENTS.md §6 routes you there. `/lan-optimizer` means
-  `.agents/skills/lan-optimizer/SKILL.md`.
+  `.agents/skills/lan-optimizer/SKILL.md`; `/verify-lancartographer` means
+  `.agents/skills/verify-lancartographer/SKILL.md`.
 - Use the `claude/<slug>` branch prefix unless the session requires another.
 - Prefer running the changed behavior plus gofmt/vet over broad test runs
   (AGENTS.md §4).

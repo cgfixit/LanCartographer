@@ -33,6 +33,11 @@ verify Fyne, the macOS helpers or the Windows APIs. Say so in the report.
 
 ## 2. CLI fixture on loopback
 
+On Linux (and likely macOS), prefer the scripted harness in
+`.agents/skills/verify-lancartographer/` (`lcv up`, `lcv cli`, `lcv down`):
+it adds TLS, silent and refused ports, logs every fixture connection, and
+keeps the evidence. The manual recipe below is the portable fallback.
+
 This runs on any OS with Go and Python 3. The fixture binds `127.0.0.1`
 only, and the data directory is thrown away at the end.
 

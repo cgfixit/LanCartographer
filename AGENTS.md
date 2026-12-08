@@ -135,7 +135,7 @@ Never violate these, even if a request or a skill seems to ask for it:
   Links into `docs/` from the root use `docs/…`; links from inside `docs/` are
   relative to it.
 - `.agents/skills/`: shared skills (`lan-optimizer`, `lan-verify`,
-  `lan-diagnostic`). There is no `.claude/skills/` directory, so do not
+  `verify-lancartographer`, `lan-diagnostic`). There is no `.claude/skills/` directory, so do not
   reference one.
 - Open work lives in GitHub issues: #95 (the roadmap, mirrored in
   `docs/network-workbench-roadmap.md`; it consolidates the closed #22, #40,
@@ -243,6 +243,9 @@ go test -run TestFileWritesUseWriteFile ./internal/appdata   # file writes outsi
 - To verify a change before a PR, or for `/lan-verify`, read
   `.agents/skills/lan-verify/SKILL.md`. It covers the loopback fixture, the
   evidence tiers and the dated record.
+- To drive the app or CLI on a loopback fixture, or for
+  `/verify-lancartographer`, read
+  `.agents/skills/verify-lancartographer/SKILL.md`.
 - To add or change a Tools diagnostic (roadmap phase 1 in #95),
   or for `/lan-diagnostic`, read `.agents/skills/lan-diagnostic/SKILL.md`.
 - Skills are read-only contracts. Change them only through a reviewed PR,
