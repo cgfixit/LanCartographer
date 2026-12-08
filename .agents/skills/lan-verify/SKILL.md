@@ -60,9 +60,9 @@ Expected results:
 
 Notes:
 
-- Use a port from `discover.DiscoveryPorts` (8080 or 8443 need no
-  privilege), or the host is never found alive.
-- If the port is occupied, pick another discovery port. Never stop or take
+- Any unprivileged port works: liveness dials `discover.DiscoveryPorts`
+  plus the selected scan ports. 8080 also exercises the web-title path.
+- If the port is occupied, pick another free port. Never stop or take
   over someone else's listener.
 - `CGO_ENABLED=0` builds the CLI path with the non-CGO GUI stub. It is the
   right build for this tier and the wrong one for anything visual.

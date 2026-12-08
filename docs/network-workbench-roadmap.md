@@ -172,7 +172,7 @@ as untrusted display text. Keep identifiers out of default reports and make
 export explicit. Preserve the existing worker/dial budgets, cancellation,
 TLS verification, the one-second timeout, the 32 KiB HTTP header and body caps, and no redirects.
 
-Keep [#22](https://github.com/cgfixit/LanCartographer/issues/22) as the wider
+Keep [#95](https://github.com/cgfixit/LanCartographer/issues/95) as the wider
 roadmap. Make each implementation phase a separately reviewable change with
 native acceptance and synthetic data. Packet capture, traffic blocking and
 remote administration are outside this plan.
@@ -249,14 +249,14 @@ The main constraints are visible in [`internal/scan/engine.go`](https://github.c
 
 | Issue | Current state | Where its remaining work lives here |
 |---|---|---|
-| [#22](https://github.com/cgfixit/LanCartographer/issues/22), product roadmap | Open. Its shipped list and owner decisions remain useful, but its open list still contains shipped #82, #83 and #84. | Product direction, phases 3 through 5, later identity/import decisions, and the new candidate gates. |
-| [#40](https://github.com/cgfixit/LanCartographer/issues/40), macOS diagnostics wave 2 | Open. Wi-Fi Link shipped through CoreWLAN. The owner rejected a native Cloudflare speed client, dropped nearby-channel counts and timed Wi-Fi sampling, and kept Path Trace. | Phase 1, in the owner-approved order. |
-| [#80](https://github.com/cgfixit/LanCartographer/issues/80), native Windows acceptance | Open. Windows 10 full matrix and Windows 11 smoke gate the first `v*` tag. | Phase 2 and the release decision. |
+| [#22](https://github.com/cgfixit/LanCartographer/issues/22), product roadmap | Closed 2026-11-26 as a duplicate of #95. Its shipped list and owner decisions remain useful. | Product direction, phases 3 through 5, later identity/import decisions, and the new candidate gates. |
+| [#40](https://github.com/cgfixit/LanCartographer/issues/40), macOS diagnostics wave 2 | Closed 2026-11-26 as a duplicate of #95. Wi-Fi Link shipped through CoreWLAN. The owner rejected a native Cloudflare speed client, dropped nearby-channel counts and timed Wi-Fi sampling, and kept Path Trace. | Phase 1, in the owner-approved order. |
+| [#80](https://github.com/cgfixit/LanCartographer/issues/80), native Windows acceptance | Closed 2026-11-26 as not planned. Phase 2 keeps the Windows 10 full matrix and Windows 11 smoke as the first `v*` tag gate. | Phase 2 and the release decision. |
 | [#89](https://github.com/cgfixit/LanCartographer/issues/89), 23-finding audit | Open. Twenty-two findings are resolved on main. Finding 8 is not provable from the repo. | Phase 0. |
-| [#90](https://github.com/cgfixit/LanCartographer/issues/90), audit remediation plan | Open. It contains research, PR grouping and decisions D1 through D10. Only D2 is clearly evidenced as an owner choice acted on by #92. | Phase 0 implementation detail and pending decisions. |
+| [#90](https://github.com/cgfixit/LanCartographer/issues/90), audit remediation plan | Closed 2026-11-26 as a duplicate of #95. It contains research, PR grouping and decisions D1 through D10. | Phase 0 implementation detail and pending decisions. |
 | [`docs/network-workbench-roadmap.md`](https://github.com/cgfixit/LanCartographer/blob/3181efb508d75dac65c48dc254b7aba8dec5c985/docs/network-workbench-roadmap.md) | Phases 0 through 2 describe shipped work. Phase 3 still needs Windows Connections, while other Windows diagnostics need separate admission. Phase 4 remains task-gated. Periodic Connections sampling and change highlighting are still unimplemented follow-ups. | Shipped-work removal, phases 3 through 5, and the deferred-boundary list. |
 
-Keep #22 as the human-facing product roadmap. If the owner adopts this structure, replace the repository roadmap through a documentation-only PR and link to it rather than copying acceptance checklists into more issues. Keep issue comments for dated status and decisions.
+#95 is the human-facing product roadmap. If the owner adopts this structure, replace the repository roadmap through a documentation-only PR and link to it rather than copying acceptance checklists into more issues. Keep issue comments for dated status and decisions.
 
 ## Feature selection and evidence design
 
@@ -517,7 +517,7 @@ Preserve the existing worker and dial budgets, verified TLS, no redirects, and o
 
 Verify by running the changed behavior. Use owned loopback or synthetic fixtures and disposable application data. Keep focused tests, CLI fixtures, native GUI interaction, packaged smoke tests, hosted CI and release acceptance as separate evidence tiers. Write new dated verification records. Never place real inventory, session JSON, startup files, credentials, MACs, SSIDs, hostnames or third-party targets in tests, screenshots or records.
 
-Each implementation slice is one concern per draft PR, cut from fresh `origin/main`. Never push main, force-push, merge or publish a release without the required explicit owner action. Keep #22 as the product index and update issue status as slices land.
+Each implementation slice is one concern per draft PR, cut from fresh `origin/main`. Never push main, force-push, merge or publish a release without the required explicit owner action. Keep #95 as the product index and update issue status as slices land.
 
 ## Explicitly deferred or rejected
 

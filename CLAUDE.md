@@ -14,4 +14,6 @@ Follow it literally. The notes below are only Claude Code-specific deltas.
 - Never post PR comments that request Codex or other bot reviews without the
   owner's approval.
 - Before treating red CI as a code failure, read the check-run annotations
-  (AGENTS.md §7, "Live status").
+  (AGENTS.md §7, "Diagnosing red CI").
+- In Claude Code cloud sessions only `gh api` (REST) works; `gh pr` and
+  `gh issue` are refused. Use the REST form in `/lan-optimizer` step 3.

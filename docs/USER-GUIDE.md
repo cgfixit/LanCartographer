@@ -402,7 +402,8 @@ The walk below is the actual call chain in the code, starting at
 
 7. **Share enumeration — only if 445 answered.** `probe.ListShares` calls
    `winutil.NetShareEnum`: the Windows implementation walks native
-   `ShareInfo1` records; macOS runs `smbutil view` with a five-second cap.
+   `ShareInfo1` records; macOS runs `smbutil view -N` (no password prompt)
+   with a five-second cap.
    LanCartographer reads the macOS table by its byte columns so names such as
    `Team Files` keep their spaces. A long name with an ambiguous type
    boundary is skipped. Both platforms return the name, type
@@ -640,7 +641,7 @@ native interaction; see the [session verification record](verification/sessions-
 for the exercised workflow and limits, and the
 [size-limit record](verification/session-size-limits-2026-11-20.md) for the
 8 MiB and 65,536-host acceptance. Native Windows desktop acceptance is pending in
-[issue #80](https://github.com/cgfixit/LanCartographer/issues/80). Fyne builds need CGO and the platform
+[roadmap](network-workbench-roadmap.md) phase 2. Fyne builds need CGO and the platform
 C toolchain. Use `bash build/build.sh` for packaging, especially on macOS where
 the checked-in Windows resource must be moved aside and restored.
 

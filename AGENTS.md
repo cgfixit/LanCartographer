@@ -102,6 +102,8 @@ Never violate these, even if a request or a skill seems to ask for it:
     No UI and no global state.
   - `macdiag`: bounded runner for macOS diagnostic helpers, plus the
     Connections and Route & DNS readers.
+  - `version`: the single app version (`0.1.0`). Its test checks that
+    `gui.go`, `app.manifest`, `Info.plist` and `versioninfo.json` agree.
   - `authz`, `model`, `cli`, `wol`, `favorites`, `export`, `hostcache`,
     `appdata`, `session`.
   - `oui`: `data.csv` → `go generate ./internal/oui` → `oui_data.go`.
@@ -135,9 +137,10 @@ Never violate these, even if a request or a skill seems to ask for it:
 - `.agents/skills/`: shared skills (`lan-optimizer`, `lan-verify`,
   `lan-diagnostic`). There is no `.claude/skills/` directory, so do not
   reference one.
-- Open work lives in GitHub issues (#22 roadmap, #40 macOS diagnostics
-  wave 2, #80 Windows acceptance, #89 audit, #90 remediation decisions,
-  #95 workbench plan, #102 maintainability audit); refresh their state first.
+- Open work lives in GitHub issues: #95 (the roadmap, mirrored in
+  `docs/network-workbench-roadmap.md`; it consolidates the closed #22, #40,
+  #80 and #90), #89 (audit), #102 and #125 (maintainability audits).
+  Refresh their state first.
 
 ## 3. Execution and ownership
 
@@ -193,6 +196,7 @@ go test -run TestFileWritesUseWriteFile ./internal/appdata   # file writes outsi
   | CFAA sentence stays verbatim in `authz.Notice` | `internal/authz/authz_test.go` |
   | `oui_data.go` and `app.ico` match their generators | `ci.yml` generate-drift step |
   | App data is written only through `appdata.WriteFile` | `internal/appdata/writers_test.go` |
+| One app version across GUI, manifest, `Info.plist` and `versioninfo.json` | `internal/version/version_test.go` |
 
 - Run staticcheck from the repo root. `GOTOOLCHAIN` pins it to the `go.mod`
   toolchain; otherwise an installed Go older than 1.26 builds it with 1.26,
@@ -239,7 +243,7 @@ go test -run TestFileWritesUseWriteFile ./internal/appdata   # file writes outsi
 - To verify a change before a PR, or for `/lan-verify`, read
   `.agents/skills/lan-verify/SKILL.md`. It covers the loopback fixture, the
   evidence tiers and the dated record.
-- To add or change a Tools diagnostic (issue #40, the workbench roadmap),
+- To add or change a Tools diagnostic (roadmap phase 1 in #95),
   or for `/lan-diagnostic`, read `.agents/skills/lan-diagnostic/SKILL.md`.
 - Skills are read-only contracts. Change them only through a reviewed PR,
   never mid-task to make a result fit.
