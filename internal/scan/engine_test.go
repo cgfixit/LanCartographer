@@ -531,16 +531,14 @@ func TestRun_StopDuringShareProbe(t *testing.T) {
 	}()
 
 	start := time.Now()
-	out := make(chan Event)
-	go func() {
-		for range out {
-		}
-	}()
-	err := run(ctx, netip.MustParsePrefix("192.0.2.1/32"), probe.Options{Ports: []int{445}}, out, d)
+	events, err := runCollect(ctx, netip.MustParsePrefix("192.0.2.1/32"), probe.Options{Ports: []int{445}}, d)
 	elapsed := time.Since(start)
 
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v, want context.Canceled", err)
+	}
+	if countKind(events, EventShareFound) != 0 || countKind(events, EventDone) != 0 {
+		t.Errorf("cancelled scan emitted share or completion events: %v", events)
 	}
 	if elapsed > time.Second {
 		t.Errorf("Run took %v to unwind, want < 1s", elapsed)
