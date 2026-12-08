@@ -6,10 +6,9 @@ for proposed improvements. Include the LanCartographer version, operating
 system and architecture, entry point, reproduction steps, and relevant output.
 
 Check the existing [open issues](https://github.com/cgfixit/LanCartographer/issues)
-first. [Issue #22](https://github.com/cgfixit/LanCartographer/issues/22) owns the
-roadmap, while [#80](https://github.com/cgfixit/LanCartographer/issues/80) records
-remaining native Windows acceptance. A pending check is not a confirmed defect;
-add a concrete reproduction when behavior fails.
+first. [Issue #95](https://github.com/cgfixit/LanCartographer/issues/95) owns the
+roadmap, including remaining native Windows acceptance. A pending check is not
+a confirmed defect; add a concrete reproduction when behavior fails.
 
 Redact IP and MAC addresses, host and share names, usernames, credentials,
 and any other private inventory data before posting. Do not post information

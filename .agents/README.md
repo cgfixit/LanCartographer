@@ -12,6 +12,9 @@ Copilot, or any future tool. It is not tied to one product's config format.
     ranked findings, then draft-PR rules.
   - [`lan-verify`](skills/lan-verify/SKILL.md): run a change against an
     owned loopback fixture and record the evidence.
+  - [`verify-lancartographer`](skills/verify-lancartographer/SKILL.md): the
+    `lcv` harness that launches, drives and tears down an isolated
+    instance, plus a per-feature verification map.
   - [`lan-diagnostic`](skills/lan-diagnostic/SKILL.md): checklist for a
     bounded, read-only diagnostic tool.
 

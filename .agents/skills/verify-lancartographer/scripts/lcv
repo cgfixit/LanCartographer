@@ -1,0 +1,406 @@
+#!/usr/bin/env bash
+# lcv: launch, inspect, drive and tear down a LanCartographer instance for
+# verification. Every run gets its own binaries, APPDATA, loopback fixture
+# and (with --gui) Xvfb display, so runs never share state. Evidence lives
+# outside the run directory and survives `lcv down`.
+#
+#   lcv up [--gui]            build, start fixture (+ Xvfb and app), print run id
+#   lcv env                   print the run's variables (eval "$(lcv env)")
+#   lcv doctor                read-only: is this instance worth driving?
+#   lcv cli LABEL -- ARGS...  run the CLI binary, capture cmd/stdout/stderr/exit
+#   lcv gui SUBCOMMAND ...    drive the Xvfb GUI (see `lcv gui help`)
+#   lcv fixture-log [N]       print fixture events (connections, requests)
+#   lcv appdata [LABEL]       list the run's APPDATA files (side-effect proof)
+#   lcv note LABEL TEXT       append an observation to the evidence notes
+#   lcv down                  stop what this run started, keep the evidence
+#   lcv list                  list runs and evidence directories
+#
+# Select a run with LCV_RUN=<id>. `lcv up` prints the export line. With one
+# live run, LCV_RUN may be omitted.
+#
+# Tested on Linux (CLI and Xvfb GUI). macOS should work for the CLI path;
+# the GUI subcommands need Xvfb + xdotool and are Linux-only. Windows: use
+# the manual recipes in SKILL.md.
+set -euo pipefail
+
+SCRIPTS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO=$(cd "$SCRIPTS/../../../.." && pwd)
+LCV_HOME=${LCV_HOME:-${TMPDIR:-/tmp}/lcv}
+RUNS="$LCV_HOME/runs"
+EVID="$LCV_HOME/evidence"
+GUI_W=1280
+GUI_H=760
+
+die() { echo "lcv: $*" >&2; exit 1; }
+say() { echo "lcv: $*" >&2; }
+
+resolve_run() {
+  if [[ -n "${LCV_RUN:-}" ]]; then
+    [[ -f "$RUNS/$LCV_RUN/run.env" ]] || die "no live run '$LCV_RUN' under $RUNS"
+  else
+    local live=()
+    [[ -d "$RUNS" ]] && for d in "$RUNS"/*/; do [[ -f "$d/run.env" ]] && live+=("$(basename "$d")"); done
+    [[ ${#live[@]} -eq 1 ]] || die "set LCV_RUN (live runs: ${live[*]:-none})"
+    LCV_RUN=${live[0]}
+  fi
+  # shellcheck disable=SC1090
+  source "$RUNS/$LCV_RUN/run.env"
+}
+
+# pid_is_ours PID NEEDLE: the PID is alive and its command line contains
+# NEEDLE (a path inside this run). Never trust a bare PID file.
+pid_is_ours() {
+  local pid=$1 needle=$2 cmd
+  [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null || return 1
+  if [[ -r /proc/$pid/cmdline ]]; then
+    cmd=$(tr '\0' ' ' </proc/"$pid"/cmdline)
+  else
+    cmd=$(ps -o command= -p "$pid" 2>/dev/null || true)
+  fi
+  [[ "$cmd" == *"$needle"* ]]
+}
+
+stop_pid() {
+  local pid=$1 needle=$2 name=$3
+  if ! pid_is_ours "$pid" "$needle"; then
+    say "$name (pid ${pid:-none}) not running or not ours; skipped"
+    return 0
+  fi
+  kill -TERM "$pid" 2>/dev/null || true
+  for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || { say "stopped $name (pid $pid)"; return 0; }; sleep 0.1; done
+  kill -KILL "$pid" 2>/dev/null || true
+  say "killed $name (pid $pid) after 5 s"
+}
+
+listening_pid() { lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null | head -1; }
+
+wait_for() { # wait_for SECONDS CMD...
+  local n=$(( $1 * 10 )); shift
+  for _ in $(seq 1 "$n"); do "$@" >/dev/null 2>&1 && return 0; sleep 0.1; done
+  return 1
+}
+
+# tree_hash: fingerprint of the build inputs (HEAD plus uncommitted changes
+# outside docs and .agents). -overlay turns off Go's VCS stamping, so the
+# binary cannot report its own revision. Editing Markdown does not stale a run.
+tree_hash() {
+  local spec=(-- . ':(exclude).agents' ':(exclude)docs' ':(exclude)*.md')
+  { git -C "$REPO" rev-parse HEAD
+    git -C "$REPO" status --porcelain=v1 --untracked-files=all "${spec[@]}"
+    git -C "$REPO" diff HEAD "${spec[@]}"
+    git -C "$REPO" ls-files --others --exclude-standard -z "${spec[@]}" | (cd "$REPO" && xargs -0 cat 2>/dev/null)
+  } | (sha256sum 2>/dev/null || shasum -a 256) | cut -c1-16
+}
+
+overlay_json() { # overlay_json OUT [gui]
+  local out=$1 gui=${2:-} entries=()
+  # Hide the Windows COFF resource everywhere but Windows (AGENTS.md §4),
+  # without moving a tracked file.
+  [[ "$(go env GOOS)" != windows ]] && entries+=("\"$REPO/cmd/lancartographer/resource.syso\":\"\"")
+  if [[ "$gui" == gui && "$(go env GOOS)" == linux ]]; then
+    entries+=("\"$REPO/internal/gui/verify_shim_linux.go\":\"$SCRIPTS/linux_gui_shim.go.in\"")
+  fi
+  local IFS=,
+  printf '{"Replace":{%s}}\n' "${entries[*]}" >"$out"
+}
+
+cmd_up() {
+  local gui=""
+  [[ "${1:-}" == --gui ]] && gui=gui
+  command -v go >/dev/null || die "go not on PATH"
+  command -v python3 >/dev/null || die "python3 not on PATH"
+  command -v openssl >/dev/null || die "openssl not on PATH"
+  command -v lsof >/dev/null || die "lsof not on PATH"
+  if [[ -n "$gui" ]]; then
+    [[ "$(uname -s)" == Linux ]] || die "--gui drives Xvfb and is Linux-only; use the native recipe in SKILL.md"
+    for t in Xvfb xdotool import convert; do command -v "$t" >/dev/null || die "$t not on PATH (apt-get install xvfb xdotool imagemagick)"; done
+  fi
+
+  local id run ev
+  id="$(date +%Y%m%d-%H%M%S)-$$"
+  run="$RUNS/$id"; ev="$EVID/$id"
+  mkdir -p "$run/bin" "$run/appdata" "$run/fixture" "$ev"
+  chmod 700 "$run" "$run/appdata"
+  LCV_RUN=$id
+
+  say "run $id: building from $REPO"
+  overlay_json "$run/overlay.json"
+  (cd "$REPO" && CGO_ENABLED=0 go build -overlay "$run/overlay.json" -o "$run/bin/lancartographer-cli" ./cmd/lancartographer) \
+    || die "CLI build failed"
+  if [[ -n "$gui" ]]; then
+    overlay_json "$run/overlay-gui.json" gui
+    say "building the GUI (CGO, first build can take minutes)"
+    (cd "$REPO" && CGO_ENABLED=1 go build -overlay "$run/overlay-gui.json" -o "$run/bin/lancartographer" ./cmd/lancartographer) \
+      >"$run/gui-build.log" 2>&1 || { tail -20 "$run/gui-build.log" >&2; die "GUI build failed (needs libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev)"; }
+  fi
+
+  python3 -I "$SCRIPTS/fixture.py" --dir "$run/fixture" >"$run/fixture/stdout.log" 2>&1 &
+  local fpid=$!
+  wait_for 15 test -s "$run/fixture/fixture.json" || die "fixture did not become ready (see $run/fixture/stdout.log)"
+  local js="$run/fixture/fixture.json"
+  pyget() { python3 -I -c 'import json,sys;v=json.load(open(sys.argv[1]))[sys.argv[2]];print("" if v is None else v)' "$js" "$1"; }
+
+  local rev dirty
+  rev=$(git -C "$REPO" rev-parse HEAD)
+  dirty=$(git -C "$REPO" status --porcelain -- . ':(exclude).agents' ':(exclude)docs' ':(exclude)*.md' | wc -l | tr -d ' ')
+
+  cat >"$run/run.env" <<EOF
+LCV_RUN=$id
+RUN_DIR=$run
+EVIDENCE_DIR=$ev
+REPO=$REPO
+REV=$rev
+DIRTY_FILES=$dirty
+TREE_HASH=$(tree_hash)
+CLI_BIN=$run/bin/lancartographer-cli
+GUI_BIN=${gui:+$run/bin/lancartographer}
+APPDATA=$run/appdata
+FIXTURE_PID=$fpid
+FIXTURE_LOG=$run/fixture/fixture.log
+HTTP_PORT=$(pyget http)
+TLS_PORT=$(pyget tls)
+TLS8443_PORT=$(pyget tls8443)
+SLOW_PORT=$(pyget slow)
+CLOSED_PORT=$(pyget closed)
+FIXTURE_TITLE="$(pyget title)"
+ACTION_LOG=$run/actions.log
+EOF
+
+  if [[ -n "$gui" ]]; then
+    # Two runs can race for a display number; Xvfb refuses a taken one,
+    # so try the next free number until ours stays up.
+    local d=90 xpid=""
+    while [[ $d -lt 130 ]]; do
+      if [[ ! -e /tmp/.X11-unix/X$d && ! -e /tmp/.X$d-lock ]]; then
+        Xvfb ":$d" -screen 0 1440x900x24 -nolisten tcp >"$run/xvfb.log" 2>&1 &
+        xpid=$!
+        if wait_for 10 test -e "/tmp/.X11-unix/X$d" && sleep 0.3 && pid_is_ours "$xpid" "Xvfb :$d"; then break; fi
+        kill "$xpid" 2>/dev/null || true; xpid=""
+      fi
+      d=$((d + 1))
+    done
+    [[ -n "$xpid" ]] || die "no free X display in :90-:129"
+    mkdir -p "$run/xdg"; chmod 700 "$run/xdg"
+    DISPLAY=":$d" APPDATA="$run/appdata" XDG_RUNTIME_DIR="$run/xdg" LIBGL_ALWAYS_SOFTWARE=1 \
+      LCV_ACTION_RECORDER="$SCRIPTS/record-action" LCV_ACTION_LOG="$run/actions.log" \
+      "$run/bin/lancartographer" >"$run/app.log" 2>&1 &
+    local apid=$!
+    {
+      echo "DISPLAY=:$d"
+      echo "XVFB_PID=$xpid"
+      echo "APP_PID=$apid"
+    } >>"$run/run.env"
+    export DISPLAY=":$d"
+    wait_for 30 xdotool search --onlyvisible --name '^LanCartographer$' || die "main window never mapped (see $run/app.log)"
+    # Ready means painted, not just mapped: wait until the frame has detail.
+    local colors=0
+    for _ in $(seq 1 30); do
+      colors=$(import -window root png:- 2>/dev/null | convert png:- -format '%k' info: 2>/dev/null || echo 0)
+      [[ "$colors" -gt 200 ]] && break
+      sleep 0.5
+    done
+    [[ "$colors" -gt 200 ]] || die "window mapped but never painted"
+    local wid
+    wid=$(xdotool search --onlyvisible --name '^LanCartographer$' | head -1)
+    xdotool windowmove "$wid" 0 0 windowsize "$wid" "$GUI_W" "$GUI_H"
+    sleep 1
+  fi
+
+  {
+    echo "run: $id"
+    echo "repo: $REPO"
+    echo "commit: $rev (uncommitted files: $dirty)"
+    echo "go: $(go version)"
+    echo "os: $(uname -srm)"
+    echo "mode: ${gui:-cli}"
+    echo "started: $(date -u +%FT%TZ)"
+    grep -E '^(HTTP|TLS|TLS8443|SLOW|CLOSED)_PORT=' "$run/run.env"
+  } >"$ev/meta.txt"
+
+  say "ready: run=$id evidence=$ev"
+  echo "export LCV_RUN=$id"
+}
+
+cmd_env() { resolve_run; cat "$RUNS/$LCV_RUN/run.env"; }
+
+cmd_doctor() {
+  resolve_run
+  local fail=0
+  ok() { echo "PASS  $*"; }
+  bad() { echo "FAIL  $*"; fail=1; }
+  [[ -x "$CLI_BIN" ]] && ok "CLI binary $CLI_BIN" || bad "CLI binary missing"
+  local head now
+  head=$(git -C "$REPO" rev-parse HEAD)
+  now=$(tree_hash)
+  if [[ "$now" == "$TREE_HASH" ]]; then
+    ok "binaries match the checkout: HEAD ${head:0:12}, $DIRTY_FILES uncommitted build inputs, tree $now"
+  else
+    bad "checkout changed since build (tree $TREE_HASH -> $now, built at ${REV:0:12}); lcv down && lcv up"
+  fi
+  [[ "$APPDATA" == "$RUN_DIR"/* ]] && ok "APPDATA is run-private: $APPDATA" || bad "APPDATA $APPDATA is not under the run dir"
+  pid_is_ours "$FIXTURE_PID" "$SCRIPTS/fixture.py" && ok "fixture pid $FIXTURE_PID is ours" || bad "fixture pid $FIXTURE_PID not running"
+  local p
+  for p in HTTP_PORT TLS_PORT SLOW_PORT TLS8443_PORT; do
+    if [[ $p == TLS8443_PORT && -z "${!p}" ]]; then
+      echo "INFO  TLS8443_PORT unset: 8443 was taken, so scan-side certificate checks are unavailable in this run"
+      continue
+    fi
+    [[ "$(listening_pid "${!p}")" == "$FIXTURE_PID" ]] && ok "$p ${!p} listens, owned by the fixture" || bad "$p ${!p} not owned by fixture pid $FIXTURE_PID"
+  done
+  [[ -z "$(listening_pid "$CLOSED_PORT")" ]] && ok "CLOSED_PORT $CLOSED_PORT has no listener" || bad "CLOSED_PORT $CLOSED_PORT is now in use by someone else; lcv down && lcv up"
+  if [[ -n "${APP_PID:-}" ]]; then
+    pid_is_ours "$XVFB_PID" "Xvfb $DISPLAY" && ok "Xvfb $DISPLAY pid $XVFB_PID is ours" || bad "Xvfb $DISPLAY not running"
+    pid_is_ours "$APP_PID" "$GUI_BIN" && ok "app pid $APP_PID runs $GUI_BIN" || bad "app pid $APP_PID not running (see $RUN_DIR/app.log)"
+    DISPLAY=$DISPLAY xdotool search --onlyvisible --name '^LanCartographer$' >/dev/null 2>&1 \
+      && ok "main window visible on $DISPLAY" || bad "main window not found on $DISPLAY"
+  fi
+  echo "INFO  fixture events so far: $(wc -l <"$FIXTURE_LOG" | tr -d ' ') (lcv fixture-log)"
+  echo "INFO  evidence: $EVIDENCE_DIR"
+  return $fail
+}
+
+cmd_cli() {
+  resolve_run
+  local label=${1:-}; shift || true
+  [[ -n "$label" && "${1:-}" == -- ]] || die "usage: lcv cli LABEL -- ARGS..."
+  shift
+  local out="$EVIDENCE_DIR/$label" before after code=0
+  before=$(wc -l <"$FIXTURE_LOG")
+  printf '%q ' "lancartographer-cli" "$@" >"$out.cmd"; echo >>"$out.cmd"
+  APPDATA="$APPDATA" "$CLI_BIN" "$@" >"$out.stdout" 2>"$out.stderr" || code=$?
+  echo "$code" >"$out.exit"
+  after=$(wc -l <"$FIXTURE_LOG")
+  sed -n "$((before + 1)),${after}p" "$FIXTURE_LOG" >"$out.fixture"
+  echo "exit=$code stdout=$(wc -c <"$out.stdout" | tr -d ' ')B stderr=$(wc -c <"$out.stderr" | tr -d ' ')B fixture_events=$((after - before)) evidence=$out.*"
+  return "$code"
+}
+
+gui_wid() { # gui_wid [TITLE]
+  local title=${1:-LanCartographer}
+  DISPLAY=$DISPLAY xdotool search --onlyvisible --name "^${title}\$" | head -1
+}
+
+cmd_gui() {
+  resolve_run
+  [[ -n "${APP_PID:-}" ]] || die "this run has no GUI (lcv up --gui)"
+  export DISPLAY
+  local sub=${1:-help}; shift || true
+  local win=LanCartographer
+  if [[ "${1:-}" == --win ]]; then win=$2; shift 2; fi
+  local wid
+  case "$sub" in
+    click|rclick|dclick)
+      [[ $# -eq 2 ]] || die "usage: lcv gui $sub [--win TITLE] X Y"
+      wid=$(gui_wid "$win"); [[ -n "$wid" ]] || die "no visible window '$win'"
+      local btn=1 reps=1
+      [[ $sub == rclick ]] && btn=3
+      [[ $sub == dclick ]] && reps=2
+      xdotool windowactivate --sync "$wid" 2>/dev/null || xdotool windowfocus --sync "$wid"
+      xdotool mousemove --window "$wid" "$1" "$2" sleep 0.15 click --repeat "$reps" --delay 120 "$btn"
+      sleep 0.4 ;;
+    type)
+      [[ $# -eq 1 ]] || die "usage: lcv gui type [--win TITLE] TEXT"
+      xdotool type --delay 30 -- "$1"; sleep 0.3 ;;
+    key)
+      [[ $# -ge 1 ]] || die "usage: lcv gui key KEY... (xdotool names: Return Tab Escape ctrl+a BackSpace)"
+      xdotool key --delay 80 "$@"; sleep 0.3 ;;
+    fill)
+      [[ $# -eq 3 ]] || die "usage: lcv gui fill [--win TITLE] X Y TEXT"
+      wid=$(gui_wid "$win"); [[ -n "$wid" ]] || die "no visible window '$win'"
+      xdotool windowactivate --sync "$wid" 2>/dev/null || true
+      xdotool mousemove --window "$wid" "$1" "$2" click 1 sleep 0.2 key ctrl+a BackSpace
+      xdotool type --delay 30 -- "$3"; sleep 0.3 ;;
+    shot)
+      [[ $# -eq 1 ]] || die "usage: lcv gui shot [--win TITLE] LABEL"
+      local f="$EVIDENCE_DIR/$1.png"
+      if [[ "$win" == LanCartographer ]]; then
+        import -window root -crop "${GUI_W}x${GUI_H}+0+0" "$f"
+      else
+        wid=$(gui_wid "$win"); [[ -n "$wid" ]] || die "no visible window '$win'"
+        import -window "$wid" "$f"
+      fi
+      echo "$f" ;;
+    windows)
+      local w
+      for w in $(xdotool search --onlyvisible --name '.' 2>/dev/null); do
+        echo "$w $(xdotool getwindowname "$w") $(xdotool getwindowgeometry "$w" | tr '\n' ' ')"
+      done ;;
+    wait)
+      [[ $# -eq 1 ]] || die "usage: lcv gui wait TITLE"
+      wait_for 15 xdotool search --onlyvisible --name "^$1\$" || die "window '$1' did not appear"
+      echo "window '$1' visible" ;;
+    actions)
+      cat "$ACTION_LOG" 2>/dev/null || echo "(no actions recorded)" ;;
+    help|*)
+      cat <<'EOF'
+lcv gui click   [--win TITLE] X Y      left click at window-relative X,Y
+lcv gui rclick  [--win TITLE] X Y      right click (context menus)
+lcv gui dclick  [--win TITLE] X Y      double click
+lcv gui fill    [--win TITLE] X Y TEXT click a field, select all, delete, type TEXT
+lcv gui type    TEXT                   type into the focused widget
+lcv gui key     KEY...                 xdotool key names: Return Tab Escape ctrl+a
+lcv gui shot    [--win TITLE] LABEL    screenshot to EVIDENCE_DIR/LABEL.png
+lcv gui windows                        list visible X windows with geometry
+lcv gui wait    TITLE                  wait up to 15 s for a window titled TITLE
+lcv gui actions                        Ping/Browser/Explorer argv the shim recorded
+EOF
+      ;;
+  esac
+}
+
+cmd_fixture_log() {
+  resolve_run
+  if [[ -n "${1:-}" ]]; then tail -n "$1" "$FIXTURE_LOG"; else cat "$FIXTURE_LOG"; fi
+}
+
+cmd_appdata() {
+  resolve_run
+  local listing
+  listing=$(cd "$APPDATA" && find . -mindepth 1 -printf '%M %6s %P\n' 2>/dev/null | sort -k3 || ls -laR .)
+  if [[ -n "${1:-}" ]]; then echo "$listing" >"$EVIDENCE_DIR/$1.appdata"; echo "$EVIDENCE_DIR/$1.appdata"; fi
+  echo "$listing"
+}
+
+cmd_note() {
+  resolve_run
+  [[ $# -ge 2 ]] || die "usage: lcv note LABEL TEXT"
+  local label=$1; shift
+  echo "$(date -u +%FT%TZ) [$label] $*" >>"$EVIDENCE_DIR/notes.md"
+}
+
+cmd_down() {
+  resolve_run
+  [[ -n "${APP_PID:-}" ]] && stop_pid "$APP_PID" "$GUI_BIN" app
+  [[ -n "${XVFB_PID:-}" ]] && stop_pid "$XVFB_PID" "Xvfb $DISPLAY" Xvfb
+  stop_pid "$FIXTURE_PID" "$SCRIPTS/fixture.py" fixture
+  cp "$FIXTURE_LOG" "$EVIDENCE_DIR/fixture.log" 2>/dev/null || true
+  [[ -f "$ACTION_LOG" ]] && cp "$ACTION_LOG" "$EVIDENCE_DIR/actions.log"
+  [[ -f "$RUN_DIR/app.log" ]] && cp "$RUN_DIR/app.log" "$EVIDENCE_DIR/app.log"
+  echo "stopped: $(date -u +%FT%TZ)" >>"$EVIDENCE_DIR/meta.txt"
+  case "$RUN_DIR" in "$RUNS"/?*) rm -rf "$RUN_DIR" ;; *) die "refusing to remove $RUN_DIR" ;; esac
+  say "removed $RUN_DIR (binaries, APPDATA, certs, Xvfb state)"
+  echo "evidence kept: $EVIDENCE_DIR ($(find "$EVIDENCE_DIR" -type f | wc -l | tr -d ' ') files)"
+}
+
+cmd_list() {
+  echo "live runs:"; ls -1 "$RUNS" 2>/dev/null | sed 's/^/  /' || true
+  echo "evidence:"; ls -1 "$EVID" 2>/dev/null | sed "s|^|  $EVID/|" || true
+}
+
+main() {
+  local c=${1:-help}; shift || true
+  case "$c" in
+    up) cmd_up "$@" ;;
+    env) cmd_env ;;
+    doctor) cmd_doctor ;;
+    cli) cmd_cli "$@" ;;
+    gui) cmd_gui "$@" ;;
+    fixture-log) cmd_fixture_log "$@" ;;
+    appdata) cmd_appdata "$@" ;;
+    note) cmd_note "$@" ;;
+    down) cmd_down ;;
+    list) cmd_list ;;
+    *) sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+  esac
+}
+main "$@"

@@ -21,10 +21,12 @@ No file edits, commits, branches or generated output in this phase.
 1. Skim the `README.md` headings for a map.
 2. `git fetch origin main`, then `git log --oneline -20 origin/main`. Look
    at the files the last 10–20 commits touched for churn and regressions.
-3. List open PRs and the open issues (#22 roadmap, #40 macOS diagnostics,
-   #80 Windows acceptance) and drop anything they already cover. Use
-   whatever GitHub access the session has: the GitHub MCP tools, or
-   `gh pr list --repo cgfixit/LanCartographer --state open --limit 20`.
+3. List open PRs and the open issues (#95 roadmap, #89 audit, #102 and
+   #125 maintainability audits) and drop anything they already cover. Use
+   whatever GitHub access the session has: the GitHub MCP tools,
+   `gh pr list --repo cgfixit/LanCartographer --state open --limit 20`, or
+   the REST form `gh api 'repos/cgfixit/LanCartographer/issues?state=open'`
+   where `gh` porcelain is unavailable (it lists PRs too).
    On Windows, `gh` on PATH may be the wrong binary; use
    `"C:\Program Files\GitHub CLI\gh.exe"`. If PR state is unavailable, say
    so and continue.
@@ -52,7 +54,7 @@ When the time is spent, stop scanning and report what you have.
 - Anything that is plainly wrong, even if it fits no lens.
 
 New features are not optimizer findings. A missing discovery method or a
-new view belongs in the roadmap issue (#22), so mention it there and leave
+new view belongs in the roadmap issue (#95), so mention it there and leave
 it out of the table.
 
 ## 3. Report

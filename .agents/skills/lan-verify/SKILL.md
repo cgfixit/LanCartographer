@@ -33,6 +33,11 @@ verify Fyne, the macOS helpers or the Windows APIs. Say so in the report.
 
 ## 2. CLI fixture on loopback
 
+On Linux (and likely macOS), prefer the scripted harness in
+`.agents/skills/verify-lancartographer/` (`lcv up`, `lcv cli`, `lcv down`):
+it adds TLS, silent and refused ports, logs every fixture connection, and
+keeps the evidence. The manual recipe below is the portable fallback.
+
 This runs on any OS with Go and Python 3. The fixture binds `127.0.0.1`
 only, and the data directory is thrown away at the end.
 
@@ -60,9 +65,9 @@ Expected results:
 
 Notes:
 
-- Use a port from `discover.DiscoveryPorts` (8080 or 8443 need no
-  privilege), or the host is never found alive.
-- If the port is occupied, pick another discovery port. Never stop or take
+- Any unprivileged port works: liveness dials `discover.DiscoveryPorts`
+  plus the selected scan ports. 8080 also exercises the web-title path.
+- If the port is occupied, pick another free port. Never stop or take
   over someone else's listener.
 - `CGO_ENABLED=0` builds the CLI path with the non-CGO GUI stub. It is the
   right build for this tier and the wrong one for anything visual.

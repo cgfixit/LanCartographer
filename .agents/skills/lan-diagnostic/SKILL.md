@@ -3,8 +3,8 @@ name: lan-diagnostic
 description: >
   Checklist for adding or changing a bounded, read-only diagnostic tool in
   LanCartographer (a Tools menu entry backed by an OS helper or API, like
-  Connections or Route & DNS). Use when implementing a slice from issue #40
-  or the workbench roadmap, when porting a diagnostic to Windows, or to run
+  Connections or Route & DNS). Use when implementing a diagnostic slice
+  from the roadmap (#95), when porting a diagnostic to Windows, or to run
   /lan-diagnostic.
 ---
 
@@ -15,8 +15,9 @@ likely to grow an unbounded subprocess, a silent outbound request or a
 leak of real network data, so each slice follows the same shape.
 
 Read `AGENTS.md`, `INVARIANTS.md` and `docs/network-workbench-roadmap.md`
-first. They win over this file. Refresh issue #40 and #22 for the agreed
-order before picking a slice.
+first. They win over this file. Refresh roadmap issue #95 (phase 1 is the
+macOS diagnostics wave, phase 4 Windows Connections) for the agreed order
+before picking a slice.
 
 ## 1. Answer these before writing code
 

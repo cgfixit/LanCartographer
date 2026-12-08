@@ -1,0 +1,51 @@
+//go:build linux
+
+// VERIFICATION SCAFFOLDING, not product code. lcv injects this file with
+// `go build -overlay` as internal/gui/verify_shim_linux.go, so it never
+// lands in the tree. Linux is not a supported desktop target and has no
+// Windows/macOS action helpers. These stand-ins hand the argv the real
+// helper would get to the recorder named by LCV_ACTION_RECORDER (argv-only,
+// no shell), which appends it to the run's actions.log. Without the
+// variable they run /bin/true.
+package gui
+
+import (
+	"net/netip"
+	"net/url"
+	"os"
+)
+
+const fileManagerName = "Files"
+
+func recorder(kind string, args ...string) []string {
+	exe := os.Getenv("LCV_ACTION_RECORDER")
+	if exe == "" {
+		exe = "/bin/true"
+	}
+	return append([]string{exe, kind}, args...)
+}
+
+func explorerPath(ip netip.Addr, shareName string) string {
+	if shareName == "" {
+		return "smb://" + ip.String()
+	}
+	return "smb://" + ip.String() + "/" + url.PathEscape(shareName)
+}
+
+func pingArgv(ip netip.Addr) []string {
+	if !ip.Is4() {
+		return nil
+	}
+	return recorder("ping", ip.String())
+}
+
+func rdpArgv(netip.Addr) []string { return nil }
+
+func browserArgv(target string) []string {
+	if target == "" {
+		return nil
+	}
+	return recorder("browser", target)
+}
+
+func explorerArgv(path string) []string { return recorder("explorer", path) }

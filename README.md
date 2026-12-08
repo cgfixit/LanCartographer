@@ -19,6 +19,11 @@ LanCartographer account, background service, or telemetry.
 The screenshots show a fabricated sample inventory (192.168.1.0/24), not real
 network data.
 
+**Status:** version 0.1.0, with no tagged release yet. Next on the
+[roadmap](docs/network-workbench-roadmap.md) ([#95](https://github.com/cgfixit/LanCartographer/issues/95)):
+the second wave of macOS diagnostics, native Windows acceptance before the
+first tag, then a one-shot CLI service check and Windows Connections.
+
 ## Quick start
 
 - Get a build:
@@ -62,7 +67,7 @@ network data.
 | Inventory table | Sort by status, name, IP, MAC, vendor, ports or shares. The selected row stays highlighted, ports read compactly (`22 SSH, 443 Web`), and values the scan did not learn show a dim `—` |
 | Host details | Open ports first, each with **Check…**. Closed, unanswered and unconfirmed ports are grouped below |
 | Port states | JSON reports `open`, `closed` (connection refused), `timeout`, or `unconfirmed` (another dial failure). Open ports carry a service label. Bounded HTTP/HTTPS probes can add a title and certificate expiry, with the trust result for ports 443 and 8443 |
-| Share enumeration | Windows `NetShareEnum` or macOS `smbutil` reports full SMB share names, including spaces. A host that denies enumeration shows an "access denied" marker |
+| Share enumeration | Windows `NetShareEnum` or macOS `smbutil` (never prompts for a password) reports full SMB share names, including spaces. A host that denies enumeration shows an "access denied" marker |
 | MAC and vendor | MAC from ARP (Windows `SendARP`, macOS ARP cache); vendor from an OUI database compiled into the binary, with no runtime download |
 | Name resolution | NetBIOS, mDNS and reverse DNS run concurrently; the highest-priority answer wins and cancels the rest. Names persist in a MAC-keyed cache, so silent devices keep them across scans |
 | Quick actions | Right-click a host for Copy IP/MAC/name, Finder/Explorer, Browser on the detected web port (including custom ports identified as Web), Remote Desktop (Windows), Ping, Wake-on-LAN and Check service…; right-click a share to copy its UNC path or name or open it |
@@ -277,8 +282,8 @@ To replace an existing build, see the [update guide](docs/update-guide.md).
 ## Security model
 
 Review Project Security Rules in [INVARIANTS.md](INVARIANTS.md). Every push
-and PR to `main` also runs gitleaks, govulncheck, actionlint and zizmor
-(`.github/workflows/`).
+and PR to `main` also runs gitleaks, govulncheck, staticcheck, actionlint and
+zizmor (`.github/workflows/`).
 Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 ## License
