@@ -42,8 +42,9 @@ L=.agents/skills/verify-lancartographer/scripts/lcv
 export LCV_HOME=${LCV_HOME:-${TMPDIR:-/tmp}/lcv}   # runs/ and evidence/ live here
 $L up            # CLI only: build, start fixture       (~2 s warm)
 $L up --gui      # also build the GUI, start Xvfb + app  (first CGO build: 2-4 min)
+$L up --tls8443  # add the shared 8443 listener (either form); see the table
 export LCV_RUN=<id printed by up>                   # always, so parallel runs never cross
-eval "$($L env)"                                    # HTTP_PORT, TLS_PORT, ... in this shell
+eval "$($L env)"                                    # exports HTTP_PORT, TLS_PORT, EVIDENCE_DIR, ...
 ```
 
 What `up` does, all run-private under `$LCV_HOME/runs/<id>/`:
@@ -60,11 +61,15 @@ What `up` does, all run-private under `$LCV_HOME/runs/<id>/`:
   | --- | --- | --- |
   | `HTTP_PORT` | HTTP, title `LanCartographer fixture` | open port, `Web` label, page title, Browser action |
   | `TLS_PORT` | HTTPS, self-signed for `localhost`/`127.0.0.1` | Check Service TLS/HTTPS failure (untrusted) |
-  | `TLS8443_PORT` | same cert on `8443`, empty if 8443 was taken | scan-side cert expiry/trust (the engine only tries HTTPS on 443 and 8443) |
-  | `SLOW_PORT` | accepts, never answers | timeouts, Stop, `unknown` service |
-  | `CLOSED_PORT` | reserved then released | `closed` (refused) |
+  | `TLS8443_PORT` | with `--tls8443` only: same cert on `8443`; empty without the flag or if 8443 was taken | scan-side cert expiry/trust (the engine only tries HTTPS on 443 and 8443) |
+  | `SLOW_PORT` | accepts, never answers | HTTP timeouts, Stop, `unknown` service |
+  | `FULL_PORT` | accept queue full, never accepts | port state `timeout` (not logged) |
+  | `CLOSED_PORT` | reserved then released | port state `closed` (refused) |
 
   Every TCP accept and HTTP request is a JSON line in `FIXTURE_LOG`.
+  `8443` is one port for the whole machine and every scan's liveness sweep
+  dials it, so a `--tls8443` run also logs other runs' sweeps: there, count
+  fixture events with `grep -v '"tls8443"'`.
 - `APPDATA=$RUN_DIR/appdata`. The app writes to
   `$APPDATA/LanCartographer/` (`settings.json`, `favorites.json`,
   `names.json`, `firstrun_seen`, `sessions/`).
@@ -79,9 +84,9 @@ A fresh run's first screen is the **Before you scan** dialog (first-run
 notice), because the APPDATA is empty.
 
 GUI build prerequisites on Debian/Ubuntu:
-`apt-get install -y xvfb xdotool imagemagick libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev`.
-The CLI tier needs only Go (version in `go.mod`), `python3`, `openssl`
-and `lsof`.
+`apt-get install -y xvfb xdotool imagemagick xclip libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev`.
+The CLI tier needs Go (version in `go.mod`), `python3`, `openssl`, `lsof`
+and `jq`. A `dbus-launch` warning in `app.log` is harmless.
 
 ## Doctor
 
@@ -96,8 +101,10 @@ unchanged since the build (a fingerprint of HEAD plus uncommitted non-doc
 changes, because `-overlay` disables Go's VCS stamp; editing Markdown does
 not stale a run); APPDATA is inside the run dir; the fixture PID is ours
 and owns each listening port; `CLOSED_PORT` still has no listener; Xvfb and
-the app PID are ours and the main window is visible. A `FAIL` names the
-fix, usually `$L down && $L up`.
+the app PID are ours, the main window is visible and still pinned at
+0,0 1280x760. A `FAIL` names the fix: `$L gui repin` for a moved or
+widened window, `$L gui relaunch` after the app quit, otherwise
+`$L down && $L up`.
 
 ## Drive
 
@@ -110,7 +117,9 @@ $L cli <label> -- <flags...>    # returns the binary's exit code
 Writes `<label>.cmd|.stdout|.stderr|.exit|.fixture` to the evidence dir.
 `.fixture` holds only the fixture events that happened during that command,
 so "a refused scan sent nothing" is a file with zero lines, not an
-inference. The binary's name contains `cli`, so do not pass `--cli`.
+inference (in a `--tls8443` run, zero lines after `grep -v '"tls8443"'`).
+The binary runs with cwd `$EVIDENCE_DIR/files`, so a relative `--json`
+path lands there. Its name contains `cli`, so do not pass `--cli`.
 
 ```bash
 $L cli refused    -- --range 127.0.0.1/32 --ports $HTTP_PORT --timeout 200ms --json -
@@ -120,6 +129,7 @@ $L cli authorized -- --range 127.0.0.1/32 --ports $HTTP_PORT,$SLOW_PORT,$CLOSED_
                      --timeout 300ms --json - --i-am-authorized
 #   exit 0, one host 127.0.0.1 FoundVia tcp; HTTP_PORT open "Web" with Title
 #   "LanCartographer fixture"; SLOW_PORT open "unknown"; CLOSED_PORT closed
+#   (add $FULL_PORT for State "timeout")
 ```
 
 Any port works for liveness: the engine dials `discover.DiscoveryPorts`
@@ -138,25 +148,47 @@ the next step.
 $L gui shot <label>              # EVIDENCE_DIR/<label>.png (main window crop)
 $L gui click X Y | rclick X Y | dclick X Y
 $L gui fill X Y "text"           # click field, select all, delete, type
+$L gui type "text"               # type into the focused widget
 $L gui key Return | Escape | Tab | ctrl+a
+$L gui scroll X Y down 5         # mouse wheel; drag X1 Y1 X2 Y2 moves dividers
 $L gui windows                   # Tools windows open as separate X windows
+$L gui wait "Check Service"      # up to 15 s for a window
 $L gui click --win "Check Service" X Y   # coordinates relative to that window
+$L gui shot --win "Check Service" cs-1  # that window alone
+$L gui raise --win "Sessions"    # bring a covered window back up
+$L gui repin                     # main window back to 0,0 1280x760
+$L gui relaunch                  # after File > Quit: same APPDATA, new APP_PID
 $L gui actions                   # argv Ping/Browser/Files actions would have run
 $L appdata <label>               # APPDATA listing, saved as evidence
 ```
 
-Measured handles at 1280x760, light theme, commit `836408d`:
+Every `lcv gui` subcommand takes `--win TITLE` first; it matches the whole
+title or its start (`Check Service` matches `Check Service — LanCartographer`)
+and picks the newest such window. Without it the target is the main window.
+There is no window manager under Xvfb: a window under another one
+screenshots black and ignores focus, so `click`, `fill`, `key` and
+`shot --win` raise their window first, and `raise` does it alone. A long
+status-bar message can widen the main window; `shot` then warns and
+`repin` restores the geometry.
+
+Measured handles at 1280x760, light theme, Fyne 2.8.4 (re-measured on
+`ac2ad29`, unchanged from 2.8.3):
 
 | Control | X Y |
 | --- | --- |
 | Before you scan → `I understand` | 640 463 |
 | Menu `File` / `Tools` / `Help` | 27 13 / 75 13 / 127 13 |
+| `File` → `Sessions…` / `Export…` / `Save Favorites` / `Load Favorites` / `Quit` | 50 45 / 43 84 / 62 123 / 63 162 / 30 205 |
 | Range combo entry (type a CIDR) | 110 48 |
 | `Scan` / `Stop` | 274 49 / 350 49 |
 | `TCP ports` entry / `Default ports` | 620 88 / 1221 89 |
 | Toolbar `Check Service` / `Sessions` / `Export` / `Dark theme` | 888 49 / 1010 49 / 1106 49 / 1215 49 |
 | First inventory row | 230 167 |
 | Confirm scan target → `No` / `Yes` (for `127.0.0.1/32`) | 606 484 / 673 484 |
+| Check Service window (620x560, `--win "Check Service"`) → `Host` / `Port` / `Check…` / `Close` | 348 102 / 215 141 / 310 221 / 512 533 |
+
+Neither gate dialog (Before you scan, Confirm scan target) closes on
+Escape; answer them with their buttons.
 
 Dialogs are drawn inside the main window and centered; their buttons move
 with the text length. For any dialog not in this table, take a shot and
@@ -165,9 +197,9 @@ read the button position from it. The feature files hold the rest.
 The Linux shim makes Ping, Browser and Files/Explorer run
 `scripts/record-action`, which appends the argv to `ACTION_LOG` and opens
 nothing; Remote Desktop is hidden, as on macOS. The file-manager label reads
-`Files` here instead of `Finder`/`Explorer`. The macOS-only Tools entries
-(Connections, Route & DNS) are absent off darwin, and Internet Quality's
-Wi-Fi tab reports itself unavailable.
+`Files` here instead of `Finder`/`Explorer`. Internet Quality, Connections
+and Route & DNS are darwin-only: off macOS the Tools menu holds only
+`Check Service…`.
 
 ### Native GUI (Windows, macOS)
 
@@ -203,12 +235,11 @@ Proof standards:
   app wrote, `<label>.fixture` / `lcv fixture-log` for traffic, `lcv gui
   actions` for launched helpers. A dialog saying "Saved" is not proof that
   a file exists.
-- No traffic before authorization: after any refusal, `No`, or a dialog
-  closed with Escape, the fixture log has no new events.
+- No traffic before authorization: count fixture events before and after;
+  a refusal or `No` adds none (excluding `tls8443` in a `--tls8443` run).
 - Mocks only at existing production boundaries. The fixture is a real
   listener; the Linux action shim replaces helpers the platform lacks.
-- Never scan anything but `127.0.0.1/32` or `127.0.0.0/24`-style loopback
-  you own. Never use the real APPDATA. No real host, MAC, SSID or hostname
+- Never scan anything but `127.0.0.1/32`. Never use the real APPDATA. No real host, MAC, SSID or hostname
   may appear in a shot or transcript (`localhost` is fine).
 - Name the tier in the report (lan-verify §1). A Xvfb pass is not a native
   pass; a CLI pass is not a GUI pass.
@@ -235,7 +266,7 @@ displays. Evidence directories are kept until you delete them yourself.
 | File | What it is | Invocation |
 | --- | --- | --- |
 | `scripts/lcv` | the harness (bash) | `scripts/lcv help` |
-| `scripts/fixture.py` | loopback fixture; `lcv up` starts it | `python3 -I scripts/fixture.py --dir DIR` (writes `DIR/fixture.json` when ready) |
+| `scripts/fixture.py` | loopback fixture; `lcv up` starts it | `python3 -I scripts/fixture.py --dir DIR [--tls8443]` (writes `DIR/fixture.json` when ready) |
 | `scripts/record-action` | Linux stand-in for Ping/Browser/Files | run by the app via the shim; reads `LCV_ACTION_LOG` |
 | `scripts/linux_gui_shim.go.in` | Linux build shim, injected by overlay | never compiled from its own path; `.in` keeps `gofmt`/`go vet` off it |
 
