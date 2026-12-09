@@ -344,6 +344,54 @@ func TestJSONStdoutFailure(t *testing.T) {
 	}
 }
 
+func TestTableStdoutFailure(t *testing.T) {
+	h := model.Host{IP: netip.MustParseAddr("192.168.1.10"), Alive: true, Name: "printer"}
+	d := fakeDeps([]string{"192.168.1.0/24"}, h)
+	exported := false
+	d.exportToFile = func(string, []model.Host, string) error {
+		exported = true
+		return nil
+	}
+	dir := t.TempDir()
+	expectPath := filepath.Join(dir, "expect.json")
+	if err := os.WriteFile(expectPath, []byte(`{"version":1,"hosts":[{"ip":"192.168.1.10","absent":true}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var stderr bytes.Buffer
+	code := run([]string{
+		"--range", "192.168.1.0/24",
+		"--json", filepath.Join(dir, "out.json"),
+		"--expect", expectPath,
+	}, failedWriter{}, &stderr, d)
+	msg := stderr.String()
+	if code != 2 || exported || strings.Contains(msg, "EXPECT") || !strings.Contains(msg, "table stdout failed: output unavailable") {
+		t.Fatalf("exit=%d exported=%v stderr=%q", code, exported, msg)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "out.json")); !os.IsNotExist(err) {
+		t.Fatalf("json export stat: %v", err)
+	}
+}
+
+func TestTableStdoutFullDevice(t *testing.T) {
+	stdout, err := os.OpenFile("/dev/full", os.O_WRONLY, 0)
+	if err != nil {
+		t.Skip(err)
+	}
+	t.Cleanup(func() { stdout.Close() })
+	port := strconv.Itoa(httpFixture(t))
+	var stderr bytes.Buffer
+	code := Run([]string{
+		"--range", "127.0.0.1/32",
+		"--ports", port,
+		"--timeout", "200ms",
+		"--i-am-authorized",
+	}, stdout, &stderr)
+	msg := stderr.String()
+	if code != 2 || !strings.Contains(msg, "table stdout failed") || !strings.Contains(msg, "no space left on device") {
+		t.Fatalf("exit=%d stderr=%q", code, msg)
+	}
+}
+
 func TestJSONStdoutScanFailure(t *testing.T) {
 	d := fakeDeps([]string{"192.168.1.0/24"})
 	d.scanRun = func(context.Context, netip.Prefix, probe.Options, chan<- scan.Event) error {
