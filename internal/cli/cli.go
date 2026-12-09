@@ -3,8 +3,9 @@
 // target, or every local subnet when --range is omitted), and prints a
 // table or --json - JSON of the merged inventory to stdout. All diagnostics go
 // to stderr. Exit codes: 0 success; 2 invalid input, authorization refusal,
-// scan failure or JSON export failure; 3 no usable local interfaces on the
-// omitted --range path; 4 completed scan with unmet expectations.
+// scan failure, a failed table or JSON stdout write, or a failed JSON file
+// export; 3 no usable local interfaces on the omitted --range path; 4
+// completed scan with unmet expectations.
 package cli
 
 import (
@@ -186,7 +187,10 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 			return 2
 		}
 	} else {
-		printTable(stdout, hosts)
+		if err := printTable(stdout, hosts); err != nil {
+			fmt.Fprintf(stderr, "lancartographer: table stdout failed: %v\n", err)
+			return 2
+		}
 		if *jsonPath != "" {
 			if err := d.exportToFile(*jsonPath, hosts, "json"); err != nil {
 				fmt.Fprintf(stderr, "lancartographer: --json export to %s failed: %v\n", *jsonPath, err)
@@ -234,7 +238,7 @@ func scanOne(target netip.Prefix, opts probe.Options, scanRun func(context.Conte
 
 // printTable writes the inventory table: IP, NAME, MAC, VENDOR, PORTS,
 // SHARES, one row per host (already sorted by the caller).
-func printTable(w io.Writer, hosts []model.Host) {
+func printTable(w io.Writer, hosts []model.Host) error {
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(tw, "IP\tNAME\tMAC\tVENDOR\tPORTS\tSHARES")
 	for _, h := range hosts {
@@ -242,7 +246,7 @@ func printTable(w io.Writer, hosts []model.Host) {
 			tableCell(h.IP.String()), tableCell(h.Name), tableCell(h.MAC), tableCell(h.Vendor),
 			tableCell(h.OpenPortsSummary()), tableCell(sharesCell(h)))
 	}
-	tw.Flush()
+	return tw.Flush()
 }
 
 // tableCell keeps untrusted controls out of both the terminal and tabwriter.
