@@ -20,8 +20,10 @@ evidence. For CLI flags and examples, see the [CLI reference](../README.md#cli-r
    and each open port has **Check…**, which fills in
    [Check Service](#check-a-service) without contacting anything. Closed,
    unanswered and unconfirmed ports are summarized below them. A dim `—`
-   means the scan did not learn that value. Right-click for available Browser, Finder/Explorer,
-   Ping and Wake-on-LAN actions; Remote Desktop is Windows-only. Wake-on-LAN
+   means the scan did not learn that value. Right-click for Copy IP, Copy MAC,
+   Copy name, Browser, Finder/Explorer, Ping, and Wake-on-LAN.
+   Copy is disabled when that value is empty or the MAC is `needs elevation`.
+   Remote Desktop is Windows-only. Wake-on-LAN
    names its destination before sending: the broadcast address of this
    computer's subnet that contains the host, or `255.255.255.255` when none
    does. These actions are explicit and may cause network traffic or open
@@ -428,7 +430,8 @@ The walk below is the actual call chain in the code, starting at
    into the binary from
    `internal/oui/oui_data.go` — no runtime download). On Windows, a failed
    MAC lookup while unelevated becomes the sentinel `"needs elevation"`; the
-   GUI offers optional elevation. macOS leaves a missing MAC empty.
+   GUI offers optional elevation and does not copy that sentinel.
+   macOS leaves a missing MAC empty.
 
 10. **Events stream to the GUI.** Scan observations reach the UI through
     one event channel: `EventPortFound` and
