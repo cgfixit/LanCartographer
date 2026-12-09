@@ -136,14 +136,18 @@ func (u *ui) showShareMenu(h model.Host, s model.Share, e *fyne.PointEvent) {
 	u.popupMenu(fyne.NewMenu("Share", items...), e)
 }
 
-// copyItem builds a menu item that copies text when the value is non-empty.
+// copyItem builds a menu item that copies text. Empty values and the ARP
+// elevation sentinel are disabled, and their action does not touch the
+// clipboard.
 func (u *ui) copyItem(label, text string) *fyne.MenuItem {
-	return fyne.NewMenuItem(label, func() {
-		if text == "" {
+	item := fyne.NewMenuItem(label, func() {
+		if !copyMenuEnabled(text) {
 			return
 		}
 		u.app.Clipboard().SetContent(text)
 	})
+	item.Disabled = !copyMenuEnabled(text)
+	return item
 }
 
 // popupMenu shows menu at the absolute event position.
