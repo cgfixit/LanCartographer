@@ -70,7 +70,7 @@ first tag, then a one-shot CLI service check and Windows Connections.
 | Share enumeration | Windows `NetShareEnum` or macOS `smbutil` (never prompts for a password) reports full SMB share names, including spaces. A host that denies enumeration shows an "access denied" marker |
 | MAC and vendor | MAC from ARP (Windows `SendARP`, macOS ARP cache); vendor from an OUI database compiled into the binary, with no runtime download |
 | Name resolution | NetBIOS, mDNS and reverse DNS run concurrently; the highest-priority answer wins and cancels the rest. Names persist in a MAC-keyed cache, so silent devices keep them across scans |
-| Quick actions | Right-click a host for Copy IP/MAC/name, Finder/Explorer, Browser on the detected web port (including custom ports identified as Web), Remote Desktop (Windows), Ping, Wake-on-LAN and Check service…; right-click a share to copy its UNC path or name or open it |
+| Quick actions | Right-click a host for Copy IP/MAC/name, Finder/Explorer, Browser on the detected web port (including custom ports identified as Web), Remote Desktop (Windows), Ping, Wake-on-LAN and Check service…. Copy is disabled when that value is empty or the MAC is the elevation sentinel. Right-click a share to copy its UNC path or name, under the same rule, or to open it |
 | Export and favorites | **Export** writes CSV or JSON and asks before replacing a file. **Save Favorites** saves a nonempty inventory, asks before replacing saved favorites, and shows the saved count. **Load Favorites** restores saved IPv4 hosts and reports skipped entries |
 | Sessions and evidence | Explicitly save a scan with scope, port profile, source interfaces, timestamps and completion state; reopen it without probing; compare compatible completed sessions; export selected differences, redacted by default |
 | Check Service | From the Tools menu, the toolbar, a host's right-click menu or a port's **Check…** (prefilling sends nothing): one confirmed IPv4 or IPv6 address and port, checked in separate resolve, connect, verified-TLS and HTTP stages. See [Check a service](#check-a-service) |
@@ -136,7 +136,7 @@ than a `/22`. Refusal exits without touching the network.
 Exit codes:
 
 - `0` — scan, any export and any requested expectations succeeded
-- `2` — bad arguments, an authorization refusal, a scan failure, or a failed `--json` export
+- `2` — bad arguments, an authorization refusal, a scan failure, a failed table or JSON stdout write, or a failed `--json` file export
 - `3` — no usable local interfaces (only when `--range` is omitted)
 - `4` — scan completed with an unmet or unconfirmed expectation
 
@@ -170,10 +170,11 @@ Pipe a local development server's open ports into `jq`:
 observed), with no table and no file named `-` (use `--json ./-` for that
 filename). It is the same unredacted inventory format as a JSON file, without
 session coverage metadata. Expectation results go to stderr even on exit `4`.
-Scan and authorization failures leave stdout empty
-and exit nonzero; a write failure can leave partial JSON, so check the exit
-status (`set -o pipefail` helps in pipelines). See the
-[verification record](docs/verification/cli-json-stdout-2026-11-13.md).
+Scan and authorization failures leave stdout empty and exit nonzero. A failed
+JSON stdout write can leave partial JSON
+([verification record](docs/verification/cli-json-stdout-2026-11-13.md)).
+A failed table stdout write exits 2 the same way, before a JSON file export
+or expectation check. Check the exit status (`set -o pipefail` helps in pipelines).
 
 ## Saved sessions and selected evidence
 
