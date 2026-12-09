@@ -105,6 +105,14 @@ func browserURL(h model.Host) string {
 	return ""
 }
 
+// copyMenuEnabled reports whether a context-menu copy item has text the
+// operator can paste. Empty text and the ARP elevation sentinel stay
+// disabled so a click cannot leave the previous clipboard value in place
+// or copy the sentinel as if it were a MAC address.
+func copyMenuEnabled(text string) bool {
+	return text != "" && text != probe.MacNeedsElevation
+}
+
 // parseMAC parses a colon-separated MAC string into a 6-byte hardware
 // address. It rejects empty strings and the elevation sentinel.
 func parseMAC(s string) (net.HardwareAddr, error) {

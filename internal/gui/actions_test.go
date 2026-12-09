@@ -71,6 +71,24 @@ func TestDisplayHelpers(t *testing.T) {
 	}
 }
 
+func TestCopyMenuEnabled(t *testing.T) {
+	cases := []struct {
+		text string
+		want bool
+	}{
+		{"", false},
+		{probe.MacNeedsElevation, false},
+		{"127.0.0.1", true},
+		{"aa:bb:cc:dd:ee:ff", true},
+		{"Team Files", true},
+	}
+	for _, c := range cases {
+		if got := copyMenuEnabled(c.text); got != c.want {
+			t.Errorf("copyMenuEnabled(%q) = %v, want %v", c.text, got, c.want)
+		}
+	}
+}
+
 func TestCanWOL(t *testing.T) {
 	mustParse := netip.MustParseAddr
 	cases := []struct {
