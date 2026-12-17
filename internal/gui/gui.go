@@ -485,6 +485,15 @@ func (u *ui) onThemeToggle() {
 	}
 }
 
+func scanOptions(ports []int) probe.Options {
+	return probe.Options{
+		Ports:        ports,
+		DialTimeout:  400 * time.Millisecond,
+		ProbeTimeout: 800 * time.Millisecond,
+		Concurrency:  128,
+	}
+}
+
 // onScan parses the subnet field. startScan rejects an unsupported target
 // before the confirmation gate or any inventory replacement.
 func (u *ui) onScan() {
@@ -572,12 +581,7 @@ func (u *ui) startScan(target netip.Prefix, ports []int, confirmed bool) {
 		}
 	}()
 
-	opts := probe.Options{
-		Ports:        ports,
-		DialTimeout:  400 * time.Millisecond,
-		ProbeTimeout: 800 * time.Millisecond,
-		Concurrency:  128,
-	}
+	opts := scanOptions(ports)
 	snapshot := session.New(target, opts, Version)
 	snapshot.StartedAt = u.started.UTC()
 	u.currentSession = &snapshot

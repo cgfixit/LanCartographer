@@ -399,3 +399,23 @@ func TestSessionReportSelectionAndRedaction(t *testing.T) {
 		t.Fatal("exported incompatible comparison")
 	}
 }
+
+func TestRescanWarnings(t *testing.T) {
+	before := fixture()
+	next := before.Clone()
+	next.Context, next.State = "", Incomplete
+	slices.Reverse(next.Profile.Ports)
+	if got := RescanWarnings(before, next); len(got) != 0 {
+		t.Fatalf("planned scan should not require completion or context: %v", got)
+	}
+	before.State = Cancelled
+	next.Source.Interfaces = nil
+	next.AppVersion = "later"
+	next.StartedAt = before.StartedAt.Add(-time.Hour)
+	warnings := strings.Join(RescanWarnings(before, next), " ")
+	for _, reason := range []string{"incomplete", "unavailable", "versions differ", "future"} {
+		if !strings.Contains(warnings, reason) {
+			t.Errorf("missing %q in %s", reason, warnings)
+		}
+	}
+}

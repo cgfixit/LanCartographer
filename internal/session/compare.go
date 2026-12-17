@@ -29,6 +29,43 @@ type Comparison struct {
 	Changes []Change
 }
 
+// RescanWarnings checks what is knowable before scanning. The operator
+// still supplies the context and Compare checks the actual finished scan.
+func RescanWarnings(before, planned Session) []string {
+	var reasons []string
+	if before.State != Complete {
+		reasons = append(reasons, "The baseline scan is incomplete.")
+	}
+	if before.Source.Error != "" || len(before.Source.Interfaces) == 0 ||
+		planned.Source.Error != "" || len(planned.Source.Interfaces) == 0 {
+		reasons = append(reasons, "A source interface snapshot is unavailable.")
+	}
+	if planned.StartedAt.Before(before.StartedAt) {
+		reasons = append(reasons, "The baseline starts in the future.")
+	}
+	_, mismatches := compareProfiles(before, planned)
+	return append(reasons, mismatches...)
+}
+
+func compareProfiles(before, after Session) ([]int, []string) {
+	var reasons []string
+	bp, ap := before.Profile, after.Profile
+	bp.Ports, ap.Ports = slices.Clone(bp.Ports), slices.Clone(ap.Ports)
+	slices.Sort(bp.Ports)
+	slices.Sort(ap.Ports)
+	if !reflect.DeepEqual(bp, ap) || before.AppVersion != after.AppVersion {
+		reasons = append(reasons, "Probe profiles or application versions differ.")
+	}
+	bs, as := before.Source, after.Source
+	bs.Interfaces, as.Interfaces = slices.Clone(bs.Interfaces), slices.Clone(as.Interfaces)
+	slices.Sort(bs.Interfaces)
+	slices.Sort(as.Interfaces)
+	if !reflect.DeepEqual(bs, as) {
+		reasons = append(reasons, "Recorded source interfaces or platform differ (routes are OS-selected).")
+	}
+	return bp.Ports, reasons
+}
+
 func Compare(before, after Session) Comparison {
 	c := Comparison{}
 	for _, side := range []struct {
@@ -51,20 +88,8 @@ func Compare(before, after Session) Comparison {
 	if before.Target != after.Target {
 		c.Reasons = append(c.Reasons, "Requested address scopes differ.")
 	}
-	bp, ap := before.Profile, after.Profile
-	bp.Ports, ap.Ports = slices.Clone(bp.Ports), slices.Clone(ap.Ports)
-	slices.Sort(bp.Ports)
-	slices.Sort(ap.Ports)
-	if !reflect.DeepEqual(bp, ap) || before.AppVersion != after.AppVersion {
-		c.Reasons = append(c.Reasons, "Probe profiles or application versions differ.")
-	}
-	bs, as := before.Source, after.Source
-	bs.Interfaces, as.Interfaces = slices.Clone(bs.Interfaces), slices.Clone(as.Interfaces)
-	slices.Sort(bs.Interfaces)
-	slices.Sort(as.Interfaces)
-	if !reflect.DeepEqual(bs, as) {
-		c.Reasons = append(c.Reasons, "Recorded source interfaces or platform differ (routes are OS-selected).")
-	}
+	ports, mismatches := compareProfiles(before, after)
+	c.Reasons = append(c.Reasons, mismatches...)
 	if after.StartedAt.Before(before.StartedAt) {
 		c.Reasons = append(c.Reasons, "After session predates Before; swap the sessions.")
 	}
@@ -136,7 +161,7 @@ func Compare(before, after Session) Comparison {
 		for _, p := range a.Ports {
 			am[p.Number] = p
 		}
-		for _, n := range bp.Ports {
+		for _, n := range ports {
 			b, a := bm[n], am[n]
 			add(fmt.Sprintf("TCP %d state", n), b.State, a.State, false)
 			add(fmt.Sprintf("TCP %d service", n), b.Service, a.Service, true)
