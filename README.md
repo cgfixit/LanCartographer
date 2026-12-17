@@ -181,10 +181,10 @@ or expectation check. Check the exit status (`set -o pipefail` helps in pipeline
 1. Complete an authorized GUI scan and open **Sessions**. Enter a site, project
    or network context and an optional label, then **Save after session…**.
    Nothing is saved automatically; replacing an existing file asks first.
-2. Make the network or service change, scan the same scope with the same port
-   list, choose **Use current scan**, enter the same context and save.
-   **Open before…** loads the baseline; **Open after…** loads a saved second
-   session instead of the current scan.
+2. Choose **Open before…** and **Prepare rescan…**. Review compatibility,
+   then **Fill fields** to copy the subnet and ports. Check the main window
+   and choose **Scan** explicitly. Back in Sessions, choose **Use current
+   scan** and enter the same context, or **Open after…** for a saved scan.
 3. Select the relevant differences (**Select all** and **Clear selection**
    help), review the plain-text preview, add optional notes, and choose
    **Export selected evidence…**. The export writes exactly the preview you

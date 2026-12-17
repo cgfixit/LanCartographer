@@ -112,12 +112,14 @@ A silent device can still be on the network. Use
    context** (a site/project/network name) and an optional **After label**.
    Click **Save after session…** and review the absolute file path. Nothing is
    saved automatically, and replacing an existing file requires confirmation.
-2. Make your intended network or service change and scan the same range again.
-   Return to the Sessions window and choose **Use current scan**; an already
-   open window does not automatically replace its copy. Set the same context
-   and save the new session. **Open before…** loads your saved baseline;
-   **Open after…** loads a saved second session if needed. Opening a session
-   does not alter the live inventory or send probes.
+2. Choose **Open before…** and **Prepare rescan…**. The preview checks
+   baseline completion, time, app version, probe profile and current source
+   interfaces. A warning still lets you reuse the inputs. **Fill fields**
+   copies only the subnet and TCP ports, without sending probes or replacing
+   inventory. Review them and choose **Scan** in the main window. The usual
+   authorization checks apply. When finished, return to Sessions, choose
+   **Use current scan** and enter the matching context. Alternatively, load
+   a saved second session with **Open after…**.
 3. Read the compatibility result before selecting changes. Both sessions must
    be complete and have matching context, range, probe profile, application
    version and available source-interface/platform snapshots. After must not
