@@ -184,3 +184,47 @@ func TestPrepareRescanOnlyFillsInputs(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionFilteredEvidence(t *testing.T) {
+	u := newTestUI(t)
+	v := u.newSessionsView()
+	defer v.win.Close()
+	v.win.Show()
+	b := session.New(netip.MustParsePrefix("192.0.2.0/24"), scanOptions([]int{80}), Version)
+	b.Source = session.Source{OS: "darwin", Arch: "arm64", Interfaces: []string{"fixture"}}
+	b.Context, b.State, b.Progress, b.FinishedAt = "lab", session.Complete, 1, b.StartedAt
+	b.Hosts = []model.Host{{IP: netip.MustParseAddr("192.0.2.10"), Name: "original", Ports: []model.Port{{Number: 80, State: model.PortClosed}}}}
+	a := b.Clone()
+	a.Hosts[0].Name = "renamed"
+	a.Hosts[0].Ports[0].State = model.PortOpen
+	v.before = &b
+	v.setAfter(a)
+	v.filter.SetSelected("Now open (1)")
+	if v.list.Length() != 1 || !strings.Contains(v.outcome.Text, "Device details 1") {
+		t.Fatal("missing category counts or incorrect filtered length")
+	}
+	row := v.list.CreateItem().(*fyne.Container)
+	v.list.UpdateItem(0, row)
+	test.Tap(row.Objects[1].(*widget.Check))
+	if !strings.Contains(v.preview.Text, "TCP 80 state") || strings.Contains(v.preview.Text, " | Name") {
+		t.Fatal("filtered index selected a different change")
+	}
+	v.filter.SetSelected("Device details (1)")
+	v.list.UpdateItem(0, row)
+	if row.Objects[1].(*widget.Check).Checked || !strings.Contains(v.selectionCount.Text, "1 hidden") {
+		t.Fatal("filtered row reused the previous selection")
+	}
+	test.Tap(buttonNamed(v.win.Content(), "Select visible"))
+	if !strings.Contains(v.preview.Text, "Selected differences: 2 of 2") || strings.Contains(v.preview.Text, "renamed") || strings.Contains(v.preview.Text, "192.0.2.") {
+		t.Fatal("filtered bulk selection lost evidence or leaked identifiers")
+	}
+	test.Tap(buttonNamed(v.win.Content(), "Clear selection"))
+	if !v.exportBtn.Disabled() || len(v.selected) != 0 {
+		t.Fatal("hidden selection survived clear")
+	}
+	test.Tap(buttonNamed(v.win.Content(), "Select visible"))
+	v.context.SetText("other")
+	if !v.exportBtn.Disabled() || v.list.Length() != 0 || !v.filter.Disabled() || len(v.selected) != 0 {
+		t.Fatal("incompatible pair retained a filter or stale evidence")
+	}
+}

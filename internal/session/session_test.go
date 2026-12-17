@@ -283,7 +283,7 @@ func TestSessionCompareAddressMove(t *testing.T) {
 	other := model.Host{IP: netip.MustParseAddr("192.0.2.77"), Alive: true, MAC: "00:11:22:33:44:66"}
 
 	c := move(func(_, a *Session) { a.Hosts[0].Ports[1].State = model.PortOpen; a.Hosts[0].MAC = "00-11-22-33-44-55" })
-	if len(c.Changes) != 2 || c.Changes[0] != (Change{IP: moved, Field: MovedField, Before: "192.0.2.10", After: "192.0.2.41", Address: true}) ||
+	if len(c.Changes) != 2 || c.Changes[0] != (Change{Kind: MovedAddress, IP: moved, Field: MovedField, Before: "192.0.2.10", After: "192.0.2.41", Address: true}) ||
 		c.Changes[1].IP != moved || c.Changes[1].Field != "TCP 443 state" || c.Changes[1].After != model.PortOpen {
 		t.Fatalf("move was not one paired change with its port difference: %+v", c.Changes)
 	}
@@ -346,8 +346,8 @@ func TestSessionCompareCertificate(t *testing.T) {
 	a.Hosts[0].Ports[1].CertExpires, a.Hosts[0].Ports[1].CertTrusted = "2027-12-01T00:00:00Z", true
 	c := Compare(b, a)
 	want := []Change{
-		{IP: b.Hosts[0].IP, Field: "TCP 443 certificate expiry", Before: "2026-12-01T00:00:00Z", After: "2027-12-01T00:00:00Z"},
-		{IP: b.Hosts[0].IP, Field: "TCP 443 certificate trust", Before: "not trusted", After: "trusted"},
+		{Kind: CertificateChange, IP: b.Hosts[0].IP, Field: "TCP 443 certificate expiry", Before: "2026-12-01T00:00:00Z", After: "2027-12-01T00:00:00Z"},
+		{Kind: CertificateChange, IP: b.Hosts[0].IP, Field: "TCP 443 certificate trust", Before: "not trusted", After: "trusted"},
 	}
 	if !slices.Equal(c.Changes, want) {
 		t.Fatalf("renewal not reported as two differences: %+v", c.Changes)
@@ -417,5 +417,23 @@ func TestRescanWarnings(t *testing.T) {
 		if !strings.Contains(warnings, reason) {
 			t.Errorf("missing %q in %s", reason, warnings)
 		}
+	}
+}
+
+func TestSessionReviewKinds(t *testing.T) {
+	b := fixture()
+	a := b.Clone()
+	b.Hosts = append(b.Hosts, model.Host{IP: netip.MustParseAddr("192.0.2.20")})
+	a.Hosts = append(a.Hosts, model.Host{IP: netip.MustParseAddr("192.0.2.30")})
+	a.Hosts[0].Name = "changed"
+	a.Hosts[0].Ports[0] = model.Port{Number: 80, State: model.PortTimeout}
+	a.Hosts[0].Ports[1].State = model.PortOpen
+	c := Compare(b, a)
+	var kinds []ChangeKind
+	for _, d := range c.Changes {
+		kinds = append(kinds, d.Kind)
+	}
+	if !slices.Equal(kinds, []ChangeKind{DeviceChange, PreviouslyOpen, ServiceChange, NowOpen, MissingAddress, NewAddress}) {
+		t.Fatalf("unexpected categories %v, reasons %v", kinds, c.Reasons)
 	}
 }

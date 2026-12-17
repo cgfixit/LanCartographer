@@ -12,7 +12,24 @@ import (
 	"github.com/local/lancartographer/internal/model"
 )
 
+// ChangeKind groups observations without interpreting display text or
+// equating a missing response with a closed port or an offline host.
+type ChangeKind string
+
+const (
+	NewAddress        ChangeKind = "Newly observed"
+	MissingAddress    ChangeKind = "Not observed"
+	MovedAddress      ChangeKind = "Address moves"
+	NowOpen           ChangeKind = "Now open"
+	PreviouslyOpen    ChangeKind = "Previously open"
+	OtherPortState    ChangeKind = "Other port states"
+	ServiceChange     ChangeKind = "Services and shares"
+	CertificateChange ChangeKind = "Certificates"
+	DeviceChange      ChangeKind = "Device details"
+)
+
 type Change struct {
+	Kind      ChangeKind
 	IP        netip.Addr
 	Field     string
 	Before    string
@@ -130,30 +147,28 @@ func Compare(before, after Session) Comparison {
 		}
 		b, bok := bHosts[ip]
 		a, aok := aHosts[ip]
-		add := func(field, old, new string, sensitive bool) {
+		add := func(kind ChangeKind, field, old, new string, sensitive bool) {
 			if old != new {
-				c.Changes = append(c.Changes, Change{IP: ip, Field: field, Before: old, After: new, Sensitive: sensitive})
+				c.Changes = append(c.Changes, Change{Kind: kind, IP: ip, Field: field, Before: old, After: new, Sensitive: sensitive})
 			}
 		}
 		if from, moved := movedFrom[ip]; moved {
 			b, bok = bHosts[from], true
 			b.MAC = a.MAC // the pair matched on it; a spelling difference is not a change
-			c.Changes = append(c.Changes, Change{IP: ip, Field: MovedField, Before: from.String(), After: ip.String(), Address: true})
+			c.Changes = append(c.Changes, Change{Kind: MovedAddress, IP: ip, Field: MovedField, Before: from.String(), After: ip.String(), Address: true})
 		}
 		if !bok || !aok {
-			observed := func(ok bool) string {
-				if ok {
-					return "observed"
-				}
-				return "not observed"
+			if aok {
+				add(NewAddress, "Address observation", "not observed", "observed", false)
+			} else {
+				add(MissingAddress, "Address observation", "observed", "not observed", false)
 			}
-			add("Address observation", observed(bok), observed(aok), false)
 			continue // a missing address supplies no evidence about individual ports
 		}
-		add("Name", b.Name, a.Name, true)
-		add("MAC", b.MAC, a.MAC, true)
-		add("Vendor", b.Vendor, a.Vendor, true)
-		add("Discovery method", b.FoundVia, a.FoundVia, true)
+		add(DeviceChange, "Name", b.Name, a.Name, true)
+		add(DeviceChange, "MAC", b.MAC, a.MAC, true)
+		add(DeviceChange, "Vendor", b.Vendor, a.Vendor, true)
+		add(DeviceChange, "Discovery method", b.FoundVia, a.FoundVia, true)
 		bm, am := map[int]model.Port{}, map[int]model.Port{}
 		for _, p := range b.Ports {
 			bm[p.Number] = p
@@ -163,13 +178,19 @@ func Compare(before, after Session) Comparison {
 		}
 		for _, n := range ports {
 			b, a := bm[n], am[n]
-			add(fmt.Sprintf("TCP %d state", n), b.State, a.State, false)
-			add(fmt.Sprintf("TCP %d service", n), b.Service, a.Service, true)
-			add(fmt.Sprintf("TCP %d title", n), b.Title, a.Title, true)
-			add(fmt.Sprintf("TCP %d certificate expiry", n), b.CertExpires, a.CertExpires, false)
-			add(fmt.Sprintf("TCP %d certificate trust", n), certTrust(b), certTrust(a), false)
+			kind := OtherPortState
+			if a.State == model.PortOpen {
+				kind = NowOpen
+			} else if b.State == model.PortOpen {
+				kind = PreviouslyOpen
+			}
+			add(kind, fmt.Sprintf("TCP %d state", n), b.State, a.State, false)
+			add(ServiceChange, fmt.Sprintf("TCP %d service", n), b.Service, a.Service, true)
+			add(ServiceChange, fmt.Sprintf("TCP %d title", n), b.Title, a.Title, true)
+			add(CertificateChange, fmt.Sprintf("TCP %d certificate expiry", n), b.CertExpires, a.CertExpires, false)
+			add(CertificateChange, fmt.Sprintf("TCP %d certificate trust", n), certTrust(b), certTrust(a), false)
 		}
-		add("SMB shares", shares(b.Shares), shares(a.Shares), true)
+		add(ServiceChange, "SMB shares", shares(b.Shares), shares(a.Shares), true)
 	}
 	return c
 }

@@ -53,6 +53,10 @@ type sessionsView struct {
 	comparison                     session.Comparison
 	selected                       map[int]bool
 	list                           *widget.List
+	filter                         *widget.Select
+	categories                     []session.ChangeKind
+	visible                        []int // original comparison indices, also used by Report
+	selectionCount                 *widget.Label
 	previewScroll                  *container.Scroll
 	summary, outcome, preview      *widget.Label
 	context, label, notes          *widget.Entry
@@ -82,19 +86,30 @@ func (u *ui) newSessionsView() *sessionsView {
 	v.redact.Checked = true
 	v.exportBtn = widget.NewButton("Export selected evidence…", v.export)
 	v.saveBtn = widget.NewButton("Save after session…", v.save)
-	v.list = widget.NewList(func() int { return len(v.comparison.Changes) }, func() fyne.CanvasObject {
+	v.selectionCount = widget.NewLabel("")
+	v.filter = widget.NewSelect(nil, func(string) { v.filterChanges() })
+	v.list = widget.NewList(func() int { return len(v.visible) }, func() fyne.CanvasObject {
 		label := widget.NewLabel("")
 		label.Truncation = fyne.TextTruncateEllipsis
-		return container.NewBorder(nil, nil, widget.NewCheck("", nil), nil, label)
+		return container.NewBorder(nil, nil, widget.NewCheck("", nil), widget.NewButton("Device…", nil), label)
 	}, func(i widget.ListItemID, obj fyne.CanvasObject) {
 		row := obj.(*fyne.Container)
 		label := row.Objects[0].(*widget.Label)
 		check := row.Objects[1].(*widget.Check)
-		d := v.comparison.Changes[i]
-		label.SetText(fmt.Sprintf("%s · %s: %s -> %s", d.IP, d.Field, session.Value(d.Before), session.Value(d.After)))
+		index := v.visible[i]
+		d := v.comparison.Changes[index]
+		row.Objects[2].(*widget.Button).OnTapped = func() { v.showDevice(d.IP) }
+		label.SetText(fmt.Sprintf("%s · %s: %s → %s", d.IP, d.Field, session.Value(d.Before), session.Value(d.After)))
 		check.OnChanged = nil
-		check.SetChecked(v.selected[i])
-		check.OnChanged = func(yes bool) { v.selected[i] = yes; v.updatePreview() }
+		check.SetChecked(v.selected[index])
+		check.OnChanged = func(yes bool) {
+			if yes {
+				v.selected[index] = true
+			} else {
+				delete(v.selected, index)
+			}
+			v.updatePreview()
+		}
 	})
 	v.context.OnChanged = func(text string) {
 		if v.after != nil {
@@ -118,8 +133,8 @@ func (u *ui) newSessionsView() *sessionsView {
 	metadata := container.NewGridWithColumns(2,
 		container.NewBorder(nil, nil, widget.NewLabel("After context"), nil, v.context),
 		container.NewBorder(nil, nil, widget.NewLabel("After label"), nil, v.label))
-	selectAll := widget.NewButton("Select all", func() {
-		for i := range v.comparison.Changes {
+	selectVisible := widget.NewButton("Select visible", func() {
+		for _, i := range v.visible {
 			v.selected[i] = true
 		}
 		v.list.Refresh()
@@ -132,10 +147,12 @@ func (u *ui) newSessionsView() *sessionsView {
 	})
 	help := widget.NewLabel("Compare recorded address observations. Missing data is not proof of an offline device. Saving/opening/comparing sends no probes.")
 	help.Wrapping = fyne.TextWrapWord
-	changes := container.NewBorder(container.NewVBox(v.outcome, container.NewHBox(selectAll, clear, v.redact)), nil, nil, nil, v.list)
-	report := container.NewBorder(container.NewVBox(widget.NewLabel("Selected evidence preview"), v.notes), v.exportBtn, nil, nil, v.previewScroll)
+	controls := container.NewBorder(nil, nil, nil, container.NewHBox(selectVisible, clear, v.selectionCount), v.filter)
+	changes := container.NewBorder(container.NewVBox(v.outcome, controls), nil, nil, nil, v.list)
+	previewHeader := container.NewBorder(nil, nil, widget.NewLabel("Selected evidence preview"), v.redact)
+	report := container.NewBorder(container.NewVBox(previewHeader, v.notes), v.exportBtn, nil, nil, v.previewScroll)
 	split := container.NewVSplit(changes, report)
-	split.Offset = .43
+	split.Offset = .50
 	v.win.SetContent(container.NewBorder(container.NewVBox(buttons, metadata, v.summary, help), nil, nil, nil, split))
 	if !u.scanning && u.currentSession != nil {
 		v.setAfter(u.currentSession.Clone())
@@ -269,15 +286,16 @@ func (v *sessionsView) recompare() {
 		v.comparison = session.Compare(*v.before, *v.after)
 		if len(v.comparison.Reasons) > 0 {
 			v.outcome.SetText("Not comparable: " + strings.Join(v.comparison.Reasons, " "))
-		} else {
-			v.outcome.SetText(fmt.Sprintf("%d differences · matching scope/profile/source · both scans complete", len(v.comparison.Changes)))
+		} else if len(v.comparison.Changes) == 0 {
+			v.outcome.SetText("0 differences · matching scope/profile/source · both scans complete")
 		}
 	}
-	v.list.Refresh()
+	v.resetChangeFilter()
 	v.updatePreview()
 }
 
 func (v *sessionsView) updatePreview() {
+	v.updateSelectionCount()
 	v.previewScroll.ScrollToTop()
 	v.exportBtn.Disable()
 	if v.before == nil || v.after == nil {
