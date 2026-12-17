@@ -18,6 +18,7 @@ now live in [`build/`](../build), and the README images in
 
 | Record | Coverage |
 | --- | --- |
+| [Review session changes, 2026-12-17](verification/session-review-2026-12-17.md) | Category filters, device details, hidden selections and native redacted export |
 | [Prepare a rescan, 2026-12-17](verification/session-rescan-2026-12-17.md) | Native preview, compatibility warning, field reuse, refusal and authorized loopback comparison |
 | [Saving favorites, 2026-12-08](verification/favorites-save-2026-12-08.md) | Native macOS empty save, confirmation, first save, reload, and packaged loopback smoke |
 | [Scan lifecycle and persistence, 2026-12-01](verification/scan-lifecycle-2026-12-01.md) | Quit mid-scan saves the name cache, launched helpers reaped, Stop status kept, header cap; Linux/Xvfb GUI and loopback CLI, Windows/macOS not run |

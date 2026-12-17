@@ -185,12 +185,11 @@ or expectation check. Check the exit status (`set -o pipefail` helps in pipeline
    then **Fill fields** to copy the subnet and ports. Check the main window
    and choose **Scan** explicitly. Back in Sessions, choose **Use current
    scan** and enter the same context, or **Open after…** for a saved scan.
-3. Select the relevant differences (**Select all** and **Clear selection**
-   help), review the plain-text preview, add optional notes, and choose
-   **Export selected evidence…**. The export writes exactly the preview you
-   reviewed.
+3. Filter by category or open **Device…** for all changes at an address.
+   **Select visible** adds matching rows. Hidden selections stay in the
+   export until cleared. Review the preview and **Export selected evidence…**.
 
-![Native session comparison and redacted evidence preview — owned loopback service](docs/verification/sessions-2026-11-01/after.jpg)
+![Native comparison of synthetic sessions](docs/verification/session-review/summary-dark.jpg)
 
 Comparison requires two completed sessions with matching context, requested
 range, port profile, application version and recorded source
