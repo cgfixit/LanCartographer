@@ -125,13 +125,16 @@ A silent device can still be on the network. Use
    version and available source-interface/platform snapshots. After must not
    predate Before. The context is your explicit label, not detected network
    identity; keep it consistent only when the two scans belong together.
-4. Check the relevant differences, or use **Select all**. Review **Selected
-   evidence preview**, add optional notes and click **Export selected
-   evidence…**. The plain-text file contains that preview: selected changes
-   plus coverage context. **Clear selection** disables export. Reopening a
-   session or changing its context resets the selection.
+4. Filter the difference counts by category. **Previously open** includes
+   timeouts and missing observations. Read the actual state in the row.
+   **Device…** shows both saved observations and all differences for that
+   address, including changes outside the filter. It leaves live inventory alone.
+5. Check rows or **Select visible** to add the whole filtered set. Hidden
+   selections still export. **Clear selection** clears every category.
+   Reopening a session or editing context resets the filter and selection.
+   Add optional notes, review the redacted preview and **Export selected evidence…**.
 
-![Selected comparison evidence in the native macOS app](verification/sessions-2026-11-01/after.jpg)
+![Filtered selection in the native macOS app](verification/session-review/hidden-dark.jpg)
 
 The comparison is by IP address. A newly absent address is **not observed**,
 not proven offline; an empty field is **not recorded**, not proof of removal.
