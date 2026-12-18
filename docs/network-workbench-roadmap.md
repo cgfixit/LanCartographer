@@ -17,26 +17,17 @@ an exact IPv4 peer match to the current completed inventory.
 [Check Service verification](verification/check-service-2026-11-15.md),
 [Connections verification](verification/connections-2026-11-20.md).
 
-| Workflow | What the current source supports | Where the observation stops |
-|---|---|---|
-| Inventory a LAN | GUI scans a selected IPv4 CIDR. The CLI accepts a CIDR or finds local physical subnets. Both use TCP discovery and port probes, ARP fallback and, on macOS, a bounded ICMP fallback. | Discovery can miss silent devices. The scan engine accepts IPv4 only. It does not continuously monitor the network. |
-| Inspect a host | View per-port states, service labels and bounded web titles, SMB shares, names, MAC and vendor where available. Use Browser, Finder/Explorer, Ping and Wake-on-LAN actions. Remote Desktop launches the Windows client. | Names can come from cache. MAC and shares depend on platform and visibility. Reverse mDNS naming does not browse Bonjour service instances. |
-| Keep and compare results | Export CSV/JSON in the GUI or JSON in the CLI. The GUI can reload favorites, explicitly save a finished scan, compare compatible complete sessions and export selected, redacted evidence. | Favorites and raw inventory lack coverage metadata. Differences describe observations at an IP. Full session JSON is unredacted. |
-| Verify expected inventory | The CLI checks declared host absence and TCP port states over a completed scan. | Results describe observations from that run. A silent device can evade discovery. |
-| Inspect this computer | Connections shows visible process and socket metadata. Route & DNS reads routing and resolver configuration. | Socket snapshots can miss short-lived or inaccessible processes. A route describes local selection and gives no reachability measurement. |
-
-The boundaries are visible in the [scan engine](../internal/scan/engine.go),
-[GUI actions](../internal/gui/menu.go), [CLI](../internal/cli/cli.go),
-[mDNS probe](../internal/probe/mdns.go), and
-[session comparison](../internal/session/compare.go).
+The current per-workflow capabilities and limits are in
+[What exists today](#what-exists-today-1) in the #95 roadmap below.
 
 ## What to borrow from the workflow
 
 | Tool | What it already does | Implication |
 |---|---|---|
 | [Advanced IP Scanner](https://www.advanced-ip-scanner.com/) | Portable Windows LAN discovery, MACs, shared folders, CSV, RDP/Radmin and remote power controls. | Discovery and quick actions are established. LanCartographer's current advantage for a Mac operator is inventory paired with coverage-aware comparison and selected evidence. |
-| [Microsoft Sysinternals TCPView](https://learn.microsoft.com/en-us/sysinternals/downloads/tcpview) | Windows TCP/UDP endpoint and owner visibility, periodic refresh, change highlighting, CLI and established TCP connection closure. | Borrow the glanceable endpoint table and refresh cues. Keep the initial viewer read-only and connect it to the inventory where the evidence permits. |
-| [Netiquette](https://objective-see.org/products/netiquette.html) and [Sloth](https://sveinbjorn.org/sloth) | macOS already has process/socket inspectors. Netiquette offers filters, refresh and JSON. Sloth also explores open files and other descriptors. | A socket list alone adds little differentiation. Make it easy to move from a local observation to a relevant LAN record and a reproducible check. |
+
+Socket viewers (TCPView, Netiquette, Sloth) and other comparators are in
+[What to borrow without cloning](#what-to-borrow-without-cloning) below.
 
 The intended workflow is **see the endpoint → inspect the peer → verify the
 service → share selected evidence**. For example, after a NAS move, open
@@ -164,13 +155,8 @@ watch. Permission denial, timeout and cancellation stay distinct.
 
 Scan only networks you own or have explicit authorization to inventory. Unauthorized access or scanning may violate the Computer Fraud and Abuse Act, 18 U.S.C. § 1030, and similar laws.
 
-Keep local reads separate from actions that generate traffic. The app owns the
-allowlist of executables and argument layouts. No shell strings, arbitrary
-commands, installer, privileged helper, persistent monitoring daemon, runtime
-downloads or telemetry. Treat process names, tool output and advertised names
-as untrusted display text. Keep identifiers out of default reports and make
-export explicit. Preserve the existing worker/dial budgets, cancellation,
-TLS verification, the one-second timeout, the 32 KiB HTTP header and body caps, and no redirects.
+The full rules are in [Boundaries for every phase](#boundaries-for-every-phase-1)
+in the #95 roadmap below.
 
 Keep [#95](https://github.com/cgfixit/LanCartographer/issues/95) as the wider
 roadmap. Make each implementation phase a separately reviewable change with
@@ -209,7 +195,7 @@ The five additions are differentiated combinations for this application. None is
 
 ### Current source baseline
 
-The 2026-11-26 review used `3181efb` (PR #94). These status lines were checked again against `main` at `bd6d062`. The module still requires Go 1.27.4 and Fyne 2.8.2. The app still targets macOS 14 or later and Windows 10/11.
+The 2026-11-26 review used `3181efb` (PR #94). These status lines were checked again against `main` at `43d5445` (PR #139, 2026-12-18). The module requires Go 1.27.5 (#137) and Fyne 2.8.4 (#124). The app still targets macOS 14 or later and Windows 10/11.
 
 Source facts below were rechecked only where this update changes them. Older verification records stay records of those runs.
 
@@ -229,6 +215,8 @@ This review read source, issue bodies and comments, the earlier consolidated dra
 | Same device across an address change, #82 | PR #85 merged 2026-11-20. `internal/session/compare.go` pairs a moved device only through a unique, universally administered MAC and still compares its ports. | Shipped. Remove from open work. |
 | Certificate expiry on scanned TLS ports, #84 | PR #86 merged 2026-11-20. `model.Port` carries expiry and trust observations; session validation and comparison cover them. | Shipped. Remove from open work. |
 | CLI inventory expectations, #83 | PR #94 merged 2026-11-25. `internal/cli/expectations.go` implements strict version-1 expectations, and `docs/verification/cli-expectations-2026-11-25.md` records verification. | Shipped. Keep only the separate one-shot service check as future work. |
+| Rescan from a saved baseline | PR #138 merged 2026-12-18. Sessions fills scan inputs from a saved session with a compatibility preview; it never starts a scan. | Shipped. |
+| Categorised session change review | PR #139 merged 2026-12-18. Comparison changes are grouped by category and filterable, hidden selections stay exportable, and Device… reads only the saved pair. | Shipped. |
 | macOS SMB names containing spaces, audit finding #89-2 | PR #93 is on main. The parser keeps spaced share names. | Shipped. |
 
 ## What exists today
@@ -237,7 +225,7 @@ This review read source, issue bodies and comments, the earlier consolidated dra
 |---|---|---|
 | Inventory a LAN | GUI scans a selected IPv4 CIDR. CLI accepts a CIDR or finds local physical subnets. Both use bounded TCP discovery and probes, ARP fallback and, on macOS, bounded ICMP fallback. Dial goroutines start only after a shared dial slot is free. | Discovery can miss silent devices. IPv6, IPv4-mapped prefixes, and ranges broader than `/12` are rejected before confirmation or inventory replacement. It does not continuously monitor a network. |
 | Inspect a host | Per-port states, service labels, bounded web titles, SMB shares, names, MAC and vendor where available. Browser, Finder/Explorer, Ping and Wake-on-LAN actions exist. Remote Desktop launches the Windows client. | Names can come from cache. MAC and shares depend on platform and visibility. Reverse mDNS naming does not browse Bonjour service instances. |
-| Keep and compare results | GUI CSV/JSON export, CLI JSON, favorites, explicit saved sessions, compatible-session comparison and selected redacted evidence. Comparison covers address moves through qualified MAC evidence, ports, certificate observations and SMB shares. | Favorites and raw inventory lack coverage metadata. Missing addresses do not prove absence. Full session JSON is unredacted. |
+| Keep and compare results | GUI CSV/JSON export, CLI JSON, favorites, explicit saved sessions, compatible-session comparison and selected redacted evidence. Comparison covers address moves through qualified MAC evidence, ports, certificate observations and SMB shares, grouped by category with filtering and a saved-pair device view (#139). A saved baseline can prepare editable rescan inputs without scanning (#138). | Favorites and raw inventory lack coverage metadata. Missing addresses do not prove absence. Full session JSON is unredacted. |
 | Verify expected inventory | CLI checks declared host absence and TCP port states over a completed scan. Strict JSON rejects duplicate and unknown fields. Expectations cannot widen scan scope. | Results describe observations from that run. Timeouts do not prove closed ports, and silent devices can evade discovery. |
 | Diagnose one service | Check Service performs explicit DNS, TCP, verified TLS and bounded HTTP stages for one approved endpoint. It resolves a hostname once and checks the selected address without re-resolving it. | GUI only. One host observation does not establish what another machine, container, VM or remote client sees. |
 | Inspect this computer | macOS Connections shows visible process and socket metadata. Route & DNS reads route selection and resolver configuration. Internet Quality includes the shipped Wi-Fi comparison. | Socket snapshots miss short-lived or inaccessible processes. A route describes local selection, not reachability. Windows does not yet have Connections or Route & DNS. |
@@ -254,6 +242,8 @@ The main constraints are visible in [`internal/scan/engine.go`](https://github.c
 | [#80](https://github.com/cgfixit/LanCartographer/issues/80), native Windows acceptance | Closed 2026-11-26 as not planned. Phase 2 keeps the Windows 10 full matrix and Windows 11 smoke as the first `v*` tag gate. | Phase 2 and the release decision. |
 | [#89](https://github.com/cgfixit/LanCartographer/issues/89), 23-finding audit | Open. Twenty-two findings are resolved on main. Finding 8 is not provable from the repo. | Phase 0. |
 | [#90](https://github.com/cgfixit/LanCartographer/issues/90), audit remediation plan | Closed 2026-11-26 as a duplicate of #95. It contains research, PR grouping and decisions D1 through D10. | Phase 0 implementation detail and pending decisions. |
+| [#102](https://github.com/cgfixit/LanCartographer/issues/102), maintainability audit | Open. Proposes simplifying inventory store ownership, probe wrappers and adapter state. | Cleanup alongside phase 0; no behavior change. |
+| [#125](https://github.com/cgfixit/LanCartographer/issues/125), maintainability audit | Open. Proposes simplifying startup theme settings, the address-move map in session comparison and Check Service helpers. | Cleanup alongside phase 0; no behavior change. |
 | [`docs/network-workbench-roadmap.md`](https://github.com/cgfixit/LanCartographer/blob/3181efb508d75dac65c48dc254b7aba8dec5c985/docs/network-workbench-roadmap.md) | Phases 0 through 2 describe shipped work. Phase 3 still needs Windows Connections, while other Windows diagnostics need separate admission. Phase 4 remains task-gated. Periodic Connections sampling and change highlighting are still unimplemented follow-ups. | Shipped-work removal, phases 3 through 5, and the deferred-boundary list. |
 
 #95 is the human-facing product roadmap. If the owner adopts this structure, replace the repository roadmap through a documentation-only PR and link to it rather than copying acceptance checklists into more issues. Keep issue comments for dated status and decisions.
@@ -266,8 +256,8 @@ The main constraints are visible in [`internal/scan/engine.go`](https://github.c
 |---|---|---|
 | NirSoft CurrPorts and TcpLogView | Local TCP/UDP process views and connection event history. | A process/socket table alone is not enough. A manual, coverage-aware socket diff tied to inventory and service evidence is the useful next step. |
 | NirSoft TableTextCompare | Compares snapshots exported by other utilities. | Snapshot comparison is established. The application's value is typed evidence, context compatibility and a direct next check, not another generic table diff. |
-| Microsoft TCPView | Windows endpoint ownership, refresh and change highlighting. | Windows Connections should preserve the same semantics as macOS rather than grow a separate product workflow. |
-| Objective-See Netiquette and Sloth | macOS process, socket and descriptor inspection. | Do not compete on the number of socket columns. Connect local observations to inventory and reproducible checks. |
+| [Microsoft Sysinternals TCPView](https://learn.microsoft.com/en-us/sysinternals/downloads/tcpview) | Windows endpoint ownership, refresh and change highlighting. | Windows Connections should preserve the same semantics as macOS rather than grow a separate product workflow. |
+| Objective-See [Netiquette](https://objective-see.org/products/netiquette.html) and [Sloth](https://sveinbjorn.org/sloth) | macOS process, socket and descriptor inspection. | Do not compete on the number of socket columns. Connect local observations to inventory and reproducible checks. |
 | OWASP Amass | Broad external asset discovery and attack-surface mapping using passive and active reconnaissance. | Do not build another subdomain discovery engine. Import an operator-approved scope and help verify selected exposure changes. |
 | Objective-See KnockKnock and BlockBlock | Broad persistence enumeration and continual persistence monitoring. | Do not build a KnockKnock clone or background malware monitor. A narrow, manual diff of approved persistence and network configuration evidence fits this app better. |
 | Nmap and Ndiff | Scan evidence, port-state observations and comparison. | Reachability is an observation from one location, not proof of vulnerability or isolation. Nmap XML remains a possible import, not a reason to recreate Nmap. |
@@ -308,7 +298,7 @@ First update stale planning material in a documentation-only change:
 
 - Replace the old roadmap with this consolidated structure after owner review.
 - Mark #82, #83 and #84 shipped in #22.
-- `AGENTS.md` now names #89, #90, #95, and #102 with #22, #40, and #80.
+- `AGENTS.md` names #95, #89, #102 and #125 as open work; closed #22, #40, #80 and #90 are consolidated into #95.
 - PR #93 is on main. Early #89 comments still call that PR a draft.
 - Preserve dated research and verification records. Do not rewrite old records to make them look current.
 
@@ -562,7 +552,7 @@ Sources were checked on 2026-11-26 unless a date is stated. They support capabil
 
 ## Final review notes
 
-This roadmap deliberately removes shipped #82, #83 and #84 from future work. Against `main` at `bd6d062`, twenty audit findings are resolved and three remain. It restores reversible identity links and bounded Connections refresh as task-gated options from #22 and the repository roadmap. It leaves capture-file viewing, repeated Path Trace runs and other Windows diagnostic ports unapproved. It does not convert plausible audit findings into confirmed runtime defects.
+This roadmap deliberately removes shipped #82, #83 and #84 from future work. Against `main` at `43d5445`, twenty-two of the twenty-three audit findings are resolved; finding 8 cannot be proven from the repository. It restores reversible identity links and bounded Connections refresh as task-gated options from #22 and the repository roadmap. It leaves capture-file viewing, repeated Path Trace runs and other Windows diagnostic ports unapproved. It does not convert plausible audit findings into confirmed runtime defects.
 
 The new workflows do not require changing session schema 1. They do not authorize new background behavior, privileged macOS components, direct Cloudflare credentials or broad reconnaissance. External-exposure review begins with local evidence import and narrowly confirmed retests. Local integrity reports changes, not maliciousness.
 
