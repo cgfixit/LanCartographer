@@ -58,7 +58,7 @@ now live in [`build/`](../build), and the README images in
 ## Pending work
 
 - [#95: roadmap](https://github.com/cgfixit/LanCartographer/issues/95), mirrored in the [network workbench plan](network-workbench-roadmap.md). macOS Connections, Route & DNS, and Check Service are shipped. Next are the second wave of macOS diagnostics, native Windows 10/11 acceptance before the first `v*` tag, a one-shot CLI service check and Windows Connections.
-- [#89](https://github.com/cgfixit/LanCartographer/issues/89): remaining audit findings. [#102](https://github.com/cgfixit/LanCartographer/issues/102) and [#125](https://github.com/cgfixit/LanCartographer/issues/125): maintainability audits.
+- [#102](https://github.com/cgfixit/LanCartographer/issues/102) and [#125](https://github.com/cgfixit/LanCartographer/issues/125): maintainability audits.
 
 Check the linked issue/PR head before continuing work. Keep synthetic fixtures
 and redacted reports separate from raw session files containing inventory and

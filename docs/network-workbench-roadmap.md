@@ -240,7 +240,7 @@ The main constraints are visible in [`internal/scan/engine.go`](https://github.c
 | [#22](https://github.com/cgfixit/LanCartographer/issues/22), product roadmap | Closed 2026-11-26 as a duplicate of #95. Its shipped list and owner decisions remain useful. | Product direction, phases 3 through 5, later identity/import decisions, and the new candidate gates. |
 | [#40](https://github.com/cgfixit/LanCartographer/issues/40), macOS diagnostics wave 2 | Closed 2026-11-26 as a duplicate of #95. Wi-Fi Link shipped through CoreWLAN. The owner rejected a native Cloudflare speed client, dropped nearby-channel counts and timed Wi-Fi sampling, and kept Path Trace. | Phase 1, in the owner-approved order. |
 | [#80](https://github.com/cgfixit/LanCartographer/issues/80), native Windows acceptance | Closed 2026-11-26 as not planned. Phase 2 keeps the Windows 10 full matrix and Windows 11 smoke as the first `v*` tag gate. | Phase 2 and the release decision. |
-| [#89](https://github.com/cgfixit/LanCartographer/issues/89), 23-finding audit | Open. Twenty-two findings are resolved on main. Finding 8 is not provable from the repo. | Phase 0. |
+| [#89](https://github.com/cgfixit/LanCartographer/issues/89), 23-finding audit | Closed 2026-12-18. Twenty-two findings are fixed on main. Finding 8's `-N` fix (#118) is on main; its native no-prompt confirmation is deferred to phase 2 macOS acceptance. | Phase 0 (complete) and phase 2. |
 | [#90](https://github.com/cgfixit/LanCartographer/issues/90), audit remediation plan | Closed 2026-11-26 as a duplicate of #95. It contains research, PR grouping and decisions D1 through D10. | Phase 0 implementation detail and pending decisions. |
 | [#102](https://github.com/cgfixit/LanCartographer/issues/102), maintainability audit | Open. Proposes simplifying inventory store ownership, probe wrappers and adapter state. | Cleanup alongside phase 0; no behavior change. |
 | [#125](https://github.com/cgfixit/LanCartographer/issues/125), maintainability audit | Open. Proposes simplifying startup theme settings, the address-move map in session comparison and Check Service helpers. | Cleanup alongside phase 0; no behavior change. |
@@ -298,11 +298,11 @@ First update stale planning material in a documentation-only change:
 
 - Replace the old roadmap with this consolidated structure after owner review.
 - Mark #82, #83 and #84 shipped in #22.
-- `AGENTS.md` names #95, #89, #102 and #125 as open work; closed #22, #40, #80 and #90 are consolidated into #95.
+- `AGENTS.md` names #95, #102 and #125 as open work; closed #22, #40, #80, #89 and #90 are consolidated into #95.
 - PR #93 is on main. Early #89 comments still call that PR a draft.
 - Preserve dated research and verification records. Do not rewrite old records to make them look current.
 
-Finding 7 is resolved in the code. Finding 8 is not provable from the repo. Finding 22 is resolved in #121.
+Finding 7 is resolved in the code. Finding 8's `-N` fix is on main (#118); confirming no prompt against a real authenticated SMB host is deferred to phase 2 native macOS acceptance. Finding 22 is resolved in #121.
 
 | Cluster | Findings | Required outcome |
 |---|---|---|
@@ -313,7 +313,7 @@ Finding 7 is resolved in the code. Finding 8 is not provable from the repo. Find
 
 Preserve #90's one-concern PR discipline. D2, D3, D4, D5, D6, D8, and D10 are reflected in merged code. D1 and D7 are still open.
 
-**Exit criterion.** Every finding is fixed on main, explicitly deferred with a linked follow-up, or rejected with a reason. Required native and CI evidence is recorded by tier. #89 can close only after that disposition is complete, including finding 22.
+**Exit criterion.** Every finding is fixed on main, explicitly deferred with a linked follow-up, or rejected with a reason. Required native and CI evidence is recorded by tier. #89 can close only after that disposition is complete, including finding 22. **Met 2026-12-18:** every finding is dispositioned and #89 is closed.
 
 ### Phase 1. Finish macOS diagnostics wave 2
 
@@ -341,6 +341,7 @@ Test one named commit with a disposable `%APPDATA%` and owned loopback fixtures.
 - Run the full Windows 10 standard-user matrix: launch, authorization refusal and approval, inventory, Stop, exports, favorites, sessions, comparison, redacted evidence, Check Service, Tools visibility, quick actions and CLI JSON behavior.
 - Run the shorter Windows 11 smoke: launch, loopback scan, session save/reload, redacted preview, one service check, and light/dark themes.
 - Keep hosted `windows-latest` build and test results separate from native desktop evidence.
+- On a native Mac, scan an owned SMB host that requires authentication and confirm `smbutil view -N` lists or fails without a password prompt (#89 finding 8, fix in #118).
 - The GUI, macOS bundle, and Windows resource share the checked-in `0.1.0` (`0.1.0.0` on Windows) from #121.
 - Decide the saved-session consequence before changing the app version. Comparison currently requires matching `AppVersion`, and there is no migration path. Either accept and document that old `0.1.0` sessions will not compare with `1.0.0`, or choose a tag/version path that preserves the intended behavior.
 
@@ -552,7 +553,7 @@ Sources were checked on 2026-11-26 unless a date is stated. They support capabil
 
 ## Final review notes
 
-This roadmap deliberately removes shipped #82, #83 and #84 from future work. Against `main` at `43d5445`, twenty-two of the twenty-three audit findings are resolved; finding 8 cannot be proven from the repository. It restores reversible identity links and bounded Connections refresh as task-gated options from #22 and the repository roadmap. It leaves capture-file viewing, repeated Path Trace runs and other Windows diagnostic ports unapproved. It does not convert plausible audit findings into confirmed runtime defects.
+This roadmap deliberately removes shipped #82, #83 and #84 from future work. Against `main` at `43d5445`, twenty-two of the twenty-three audit findings are resolved and #89 is closed; finding 8's native confirmation moves to phase 2. It restores reversible identity links and bounded Connections refresh as task-gated options from #22 and the repository roadmap. It leaves capture-file viewing, repeated Path Trace runs and other Windows diagnostic ports unapproved. It does not convert plausible audit findings into confirmed runtime defects.
 
 The new workflows do not require changing session schema 1. They do not authorize new background behavior, privileged macOS components, direct Cloudflare credentials or broad reconnaissance. External-exposure review begins with local evidence import and narrowly confirmed retests. Local integrity reports changes, not maliciousness.
 
