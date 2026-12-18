@@ -55,7 +55,7 @@ type sessionsView struct {
 	list                           *widget.List
 	filter                         *widget.Select
 	categories                     []session.ChangeKind
-	visible                        []int // original comparison indices, also used by Report
+	visible                        []int // original comparison indices of the filtered rows
 	selectionCount                 *widget.Label
 	previewScroll                  *container.Scroll
 	summary, outcome, preview      *widget.Label
