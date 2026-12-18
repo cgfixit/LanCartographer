@@ -21,7 +21,7 @@ No file edits, commits, branches or generated output in this phase.
 1. Skim the `README.md` headings for a map.
 2. `git fetch origin main`, then `git log --oneline -20 origin/main`. Look
    at the files the last 10–20 commits touched for churn and regressions.
-3. List open PRs and the open issues (#95 roadmap, #89 audit, #102 and
+3. List open PRs and the open issues (#95 roadmap, #102 and
    #125 maintainability audits) and drop anything they already cover. Use
    whatever GitHub access the session has: the GitHub MCP tools,
    `gh pr list --repo cgfixit/LanCartographer --state open --limit 20`, or

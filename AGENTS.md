@@ -139,7 +139,7 @@ Never violate these, even if a request or a skill seems to ask for it:
   reference one.
 - Open work lives in GitHub issues: #95 (the roadmap, mirrored in
   `docs/network-workbench-roadmap.md`; it consolidates the closed #22, #40,
-  #80 and #90), #89 (audit), #102 and #125 (maintainability audits).
+  #80, #89 and #90), #102 and #125 (maintainability audits).
   Refresh their state first.
 
 ## 3. Execution and ownership
