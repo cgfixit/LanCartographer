@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -46,17 +47,17 @@ func (u *ui) endSession(err error) {
 }
 
 type sessionsView struct {
-	owner                     *ui
-	win                       fyne.Window
-	before, after             *session.Session
-	comparison                session.Comparison
-	selected                  map[int]bool
-	list                      *widget.List
-	previewScroll             *container.Scroll
-	summary, outcome, preview *widget.Label
-	context, label, notes     *widget.Entry
-	redact                    *widget.Check
-	exportBtn, saveBtn        *widget.Button
+	owner                          *ui
+	win                            fyne.Window
+	before, after                  *session.Session
+	comparison                     session.Comparison
+	selected                       map[int]bool
+	list                           *widget.List
+	previewScroll                  *container.Scroll
+	summary, outcome, preview      *widget.Label
+	context, label, notes          *widget.Entry
+	redact                         *widget.Check
+	exportBtn, saveBtn, prepareBtn *widget.Button
 }
 
 func (u *ui) onSessions() { u.newSessionsView().win.Show() }
@@ -109,10 +110,11 @@ func (u *ui) newSessionsView() *sessionsView {
 		v.updatePreview()
 	}
 	v.notes.OnChanged = func(string) { v.updatePreview() }
+	v.prepareBtn = widget.NewButton("Prepare rescan…", v.prepareRescan)
 	buttons := container.NewHBox(
 		widget.NewButton("Open before…", func() { v.open(true) }),
 		widget.NewButton("Open after…", func() { v.open(false) }),
-		widget.NewButton("Use current scan", v.useCurrent), v.saveBtn)
+		widget.NewButton("Use current scan", v.useCurrent), v.saveBtn, v.prepareBtn)
 	metadata := container.NewGridWithColumns(2,
 		container.NewBorder(nil, nil, widget.NewLabel("After context"), nil, v.context),
 		container.NewBorder(nil, nil, widget.NewLabel("After label"), nil, v.label))
@@ -141,6 +143,52 @@ func (u *ui) newSessionsView() *sessionsView {
 		v.recompare()
 	}
 	return v
+}
+
+// Preparing only fills the editable controls. Scan still owns validation,
+// authorization, queueing and replacement of the inventory.
+func (v *sessionsView) prepareRescan() {
+	if v.before == nil {
+		return
+	}
+	u := v.owner
+	busy := func() bool {
+		if u.scanning || u.scanBtn.Disabled() {
+			dialog.ShowInformation("Scan in progress", "Wait for the active or queued scan to finish.", v.win)
+			return true
+		}
+		return false
+	}
+	if busy() {
+		return
+	}
+	b := v.before
+	planned := session.New(b.Target, scanOptions(b.Profile.Ports), Version)
+	ports := make([]string, len(planned.Profile.Ports))
+	for i, port := range planned.Profile.Ports {
+		ports[i] = strconv.Itoa(port)
+	}
+	sample := strings.Join(ports[:min(12, len(ports))], ", ")
+	if len(ports) > 12 {
+		sample += fmt.Sprintf(" … (%d ports total)", len(ports))
+	}
+	status := "Profile, version and source match now. Use the same site context after the scan."
+	if warnings := session.RescanWarnings(*b, planned); len(warnings) > 0 {
+		status = "Comparison unavailable with current settings. " + strings.Join(warnings, " ")
+	}
+	body := widget.NewLabel(fmt.Sprintf("Subnet   %s\nTCP ports   %s\n\n%s\n\nThis replaces only the two input fields. Review them in the main window and choose Scan when ready.", b.Target, sample, status))
+	body.Wrapping = fyne.TextWrapWord
+	d := dialog.NewCustomConfirm("Prepare rescan from Before", "Fill fields", "Cancel", body, func(ok bool) {
+		if !ok || busy() {
+			return
+		}
+		u.subnet.SetText(b.Target.String())
+		u.ports.SetText(strings.Join(ports, ","))
+		u.updateEmptyHint()
+		u.win.RequestFocus()
+	}, v.win)
+	d.Resize(fyne.NewSize(510, 0))
+	d.Show()
 }
 
 func (v *sessionsView) useCurrent() {
@@ -197,6 +245,11 @@ func (v *sessionsView) updateSummary() {
 		return fmt.Sprintf("%s: %s · %s · %s · %.0f%% · %d addresses · %s\nContext: %s · %s/%s · %d source addresses recorded (OS routing)",
 			name, session.Display(s.Label), s.Target, s.State, s.Progress*100, len(s.Hosts), s.StartedAt.Format(time.RFC3339),
 			session.Display(s.Context), session.Display(s.Source.OS), session.Display(s.Source.Arch), len(s.Source.Interfaces))
+	}
+	if v.before == nil {
+		v.prepareBtn.Disable()
+	} else {
+		v.prepareBtn.Enable()
 	}
 	v.summary.SetText(describe("Before", v.before) + "\n" + describe("After", v.after))
 	if v.after == nil {

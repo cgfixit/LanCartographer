@@ -29,6 +29,7 @@ GUI-only; the CLI has no session flag.
 - `sessions-save-custom-path` writes to any absolute path and creates missing folders with mode 0700 and files with mode 0600.
 - `sessions-save-partial` saves a stopped scan with `"state": "cancelled"`. Such a session cannot be compared.
 - `sessions-open-before` / `sessions-open-after` load a saved `.json` file through Fyne's `Open File` dialog, which starts in the sessions folder.
+- `sessions-prepare` opens **Prepare rescan…** only with Before loaded. Check the matching preview and an older app version warning. Cancel preserves both inputs. **Fill fields** copies subnet and TCP ports to the main window. Count fixture events through preparation and a refused Scan. Only explicit approval should reach the fixture.
 - `sessions-open-invalid` rejects files that are not sessions (`Read session: json: cannot unmarshal array into Go value of type session.Session`) and unsupported schemas (`Unsupported session schema 2 (want 1)`), files over 8 MiB (`Session exceeds the 8 MiB file limit`) and free-text certificate fields (`Invalid certificate observation`). The current comparison and selection stay.
 - `sessions-compare` shows `<N> differences · matching scope/profile/source · both scans complete` and one row per change, such as `127.0.0.1 · TCP <port> state: closed -> open`. A device whose MAC moved to a new address reads `<new IP> · Address (matched by MAC): <old IP> -> <new IP>`.
 - `sessions-mismatch` shows `Not comparable: …` and keeps export disabled. Reasons include `Site/context labels differ.`, `Probe profiles or application versions differ.`, `After scan is incomplete; absence cannot establish a change.`, `After session predates Before; swap the sessions.` and `After: enter a site/context …`.
@@ -44,7 +45,7 @@ GUI-only; the CLI has no session flag.
 
 - Main window toolbar: `Sessions` (the history icon, between `Check Service` and `Export`).
 - Main window menu: `File` → `Sessions…`.
-- In the Sessions window, the top row holds `Open before…`, `Open after…`, `Use current scan` and `Save after session…`. Below it are `After context` and `After label`, then `Select all`, `Clear selection`, `Redact identifiers and discovered text`, the difference list, the notes entry, the preview, and `Export selected evidence…` at the bottom.
+- In the Sessions window, the top row holds `Open before…`, `Open after…`, `Use current scan` `Save after session…` and `Prepare rescan…`. Below it are `After context` and `After label`, then `Select all`, `Clear selection`, `Redact identifiers and discovered text`, the difference list, the notes entry, the preview, and `Export selected evidence…` at the bottom.
 - Files: the default folder is `%AppData%\LanCartographer\sessions\` on Windows and `~/Library/Application Support/LanCartographer/sessions/` on macOS, or `$APPDATA/LanCartographer/sessions/` when `APPDATA` is set. You can type any absolute path into the save form.
 - Terminal: none. Sessions are GUI-only.
 

@@ -147,3 +147,40 @@ func TestSessionsOpenFileDialog(t *testing.T) {
 		t.Fatal("opening a session did not show a file dialog")
 	}
 }
+
+func TestPrepareRescanOnlyFillsInputs(t *testing.T) {
+	u := newTestUI(t)
+	u.subnet.SetText("127.0.0.1/32")
+	u.ports.SetText("80")
+	old := &session.Session{}
+	u.currentSession = old
+	u.store.set([]model.Host{host("127.0.0.1")})
+	v := u.newSessionsView()
+	defer v.win.Close()
+	v.win.Show()
+	if !v.prepareBtn.Disabled() {
+		t.Fatal("prepare enabled without Before")
+	}
+	b := session.New(netip.MustParsePrefix("192.0.2.0/24"), scanOptions([]int{443, 80}), Version)
+	b.State = session.Complete
+	v.before = &b
+	v.recompare()
+	for _, action := range []string{"Cancel", "busy", "Fill fields"} {
+		test.Tap(v.prepareBtn)
+		if action == "busy" {
+			u.scanBtn.Disable()
+			test.Tap(buttonNamed(v.win.Canvas().Overlays().Top(), "Fill fields"))
+			test.Tap(buttonNamed(v.win.Canvas().Overlays().Top(), "OK"))
+			u.scanBtn.Enable()
+		} else {
+			test.Tap(buttonNamed(v.win.Canvas().Overlays().Top(), action))
+		}
+		wantTarget, wantPorts := "127.0.0.1/32", "80"
+		if action == "Fill fields" {
+			wantTarget, wantPorts = "192.0.2.0/24", "80,443"
+		}
+		if u.subnet.Text != wantTarget || u.ports.Text != wantPorts || u.scanning || u.currentSession != old || u.store.len() != 1 {
+			t.Fatalf("%s changed live state or filled incorrect inputs", action)
+		}
+	}
+}
