@@ -43,8 +43,8 @@ first tag, then a one-shot CLI service check and Windows Connections.
 
 - **Find the right device.** Locate a printer or NAS on an authorized subnet
   by address, reported name or vendor, inspect its open ports, and jump to it
-  with Browser or Finder/Explorer. Missing names or vendors are common when a
-  device ignores an enrichment probe.
+  with Browser or Finder/Explorer. Names are missing when a device
+  ignores the lookups, and vendor names cover only a few common makers.
 - **Diagnose one service.** When a NAS, printer or web app is unreachable,
   Check Service shows whether name resolution, the TCP connect, the TLS
   certificate or the HTTP answer failed, and why.
@@ -68,7 +68,7 @@ first tag, then a one-shot CLI service check and Windows Connections.
 | Host details | Open ports first, each with **Check…**. Closed, unanswered and unconfirmed ports are grouped below |
 | Port states | JSON reports `open`, `closed` (connection refused), `timeout`, or `unconfirmed` (another dial failure). Open ports carry a service label. Bounded HTTP/HTTPS probes can add a title and certificate expiry, with the trust result for ports 443 and 8443 |
 | Share enumeration | Windows `NetShareEnum` or macOS `smbutil` (never prompts for a password) reports full SMB share names, including spaces. A host that denies enumeration shows an "access denied" marker |
-| MAC and vendor | MAC from ARP (Windows `SendARP`, macOS ARP cache); vendor from an OUI database compiled into the binary, with no runtime download |
+| MAC and vendor | MAC from ARP (Windows `SendARP`, macOS ARP cache); vendor from a 16-prefix subset compiled into the binary, so most vendors show `—` |
 | Name resolution | NetBIOS, mDNS and reverse DNS run concurrently; the highest-priority answer wins and cancels the rest. Names persist in a MAC-keyed cache, so silent devices keep them across scans |
 | Quick actions | Right-click a host for Copy IP/MAC/name, Finder/Explorer, Browser on the detected web port (including custom ports identified as Web), Remote Desktop (Windows), Ping, Wake-on-LAN and Check service…. Copy is disabled when that value is empty or the MAC is the elevation sentinel. Right-click a share to copy its UNC path or name, under the same rule, or to open it |
 | Export and favorites | **Export** writes CSV or JSON and asks before replacing a file. **Save Favorites** saves a nonempty inventory, asks before replacing saved favorites, and shows the saved count. **Load Favorites** restores saved IPv4 hosts and reports skipped entries |

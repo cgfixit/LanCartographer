@@ -13,7 +13,9 @@ evidence. For CLI flags and examples, see the [CLI reference](../README.md#cli-r
    select or enter an authorized IPv4 range. Set **TCP ports** to the services
    you want to inventory, then click **Scan** and confirm if the
    range requires it. **Stop** cancels an active scan; partial results are not
-   evidence of complete coverage.
+   evidence of complete coverage. On macOS 15 or later, allow the app under
+   **System Settings → Privacy & Security → Local Network**. Without that
+   permission, a scan can look like an empty network.
 2. Select a host to inspect it. Its whole row stays highlighted when you
    change the sort order. The panel lists open ports first, with page titles
    where the HTTP probe found one,
@@ -431,9 +433,8 @@ The walk below is the actual call chain in the code, starting at
    result. Names can also come from the persistent MAC-keyed cache.
 
 9. **Enrichment.** MAC address via Windows `SendARP` or the macOS ARP cache;
-   vendor by looking the OUI prefix up in an **embedded** database (compiled
-   into the binary from
-   `internal/oui/oui_data.go` — no runtime download). On Windows, a failed
+   vendor by looking the OUI prefix up in an **embedded** 16-prefix
+   subset (`internal/oui/oui_data.go`, no runtime download). On Windows, a failed
    MAC lookup while unelevated becomes the sentinel `"needs elevation"`; the
    GUI offers optional elevation and does not copy that sentinel.
    macOS leaves a missing MAC empty.
