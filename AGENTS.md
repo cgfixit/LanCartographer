@@ -137,10 +137,12 @@ Never violate these, even if a request or a skill seems to ask for it:
 - `.agents/skills/`: shared skills (`lan-optimizer`, `lan-verify`,
   `verify-lancartographer`, `lan-diagnostic`). There is no `.claude/skills/` directory, so do not
   reference one.
-- Open work lives in GitHub issues: #95 (the roadmap, mirrored in
+- Open work lives in GitHub issue #95 (the roadmap, mirrored in
   `docs/network-workbench-roadmap.md`; it consolidates the closed #22, #40,
-  #80, #89 and #90), #102 and #125 (maintainability audits).
-  Refresh their state first.
+  #80, #89 and #90). Refresh its state first. Maintainability audit #102
+  closed as completed on 2026-12-27 after #103 (`16cb6a7`), #104
+  (`d129a56`), #105 (`240cd9a`) and #119 (`b79944e`). #125 is implemented
+  on `main` in #145 (`7bcdbf7`).
 
 ## 3. Execution and ownership
 
