@@ -20,28 +20,27 @@ func settingsPath() (string, error) {
 
 // LoadSettings reads the saved settings. It fails soft: a missing file, a
 // corrupt file, or an unrecognized theme value all yield the defaults
-// (light theme) with a nil error, so a bad settings file never blocks
-// startup.
-func LoadSettings() (AppSettings, error) {
+// (light theme), so a bad settings file never blocks startup.
+func LoadSettings() AppSettings {
 	def := AppSettings{Theme: "light"}
 	p, err := settingsPath()
 	if err != nil {
-		return def, nil
+		return def
 	}
 	data, err := os.ReadFile(p)
 	if err != nil {
 		// Missing AND unreadable settings both fall back to defaults by
 		// design — a bad file must never block startup.
-		return def, nil //nolint:nilerr
+		return def
 	}
 	var s AppSettings
 	if err := json.Unmarshal(data, &s); err != nil {
-		return def, nil
+		return def
 	}
 	if s.Theme != "dark" && s.Theme != "light" {
-		return def, nil
+		return def
 	}
-	return s, nil
+	return s
 }
 
 // SaveSettings writes the settings as JSON through appdata.WriteFile, so a
