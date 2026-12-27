@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -347,20 +348,11 @@ func (v *serviceView) serviceTarget() (servicecheck.Target, error) {
 			return servicecheck.Target{}, errors.New("Select Resolve to look up the name, then choose an address.")
 		}
 		addr, err = netip.ParseAddr(v.address.Selected)
-		if err != nil || !containsAddr(v.resolved, addr) {
+		if err != nil || !slices.Contains(v.resolved, addr) {
 			return servicecheck.Target{}, errors.New("Choose one of the resolved addresses.")
 		}
 	}
 	return servicecheck.Target{Host: host, Addr: addr, Port: uint16(port), Protocol: servicecheck.Protocol(v.protocol.Selected)}, nil
-}
-
-func containsAddr(list []netip.Addr, a netip.Addr) bool {
-	for _, x := range list {
-		if x == a {
-			return true
-		}
-	}
-	return false
 }
 
 // confirmServiceCheck names the exact endpoint and traffic before any

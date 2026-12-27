@@ -126,14 +126,15 @@ func Compare(before, after Session) Comparison {
 	// MAC is universally administered, appears once in each session, and
 	// neither address was observed in the other session.
 	bMACs, aMACs := stableMACs(before.Hosts), stableMACs(after.Hosts)
-	movedTo, movedFrom := map[netip.Addr]netip.Addr{}, map[netip.Addr]netip.Addr{}
+	movedFrom := map[netip.Addr]netip.Addr{}
 	for mac, from := range bMACs {
 		to, ok := aMACs[mac]
 		if _, reused := aHosts[from]; !ok || reused {
 			continue
 		}
 		if _, known := bHosts[to]; !known {
-			movedTo[from], movedFrom[to] = to, from
+			movedFrom[to] = from
+			delete(all, from)
 		}
 	}
 	ips := make([]netip.Addr, 0, len(all))
@@ -142,9 +143,6 @@ func Compare(before, after Session) Comparison {
 	}
 	slices.SortFunc(ips, func(a, b netip.Addr) int { return a.Compare(b) })
 	for _, ip := range ips {
-		if _, moved := movedTo[ip]; moved {
-			continue // reported once, at the address observed in After
-		}
 		b, bok := bHosts[ip]
 		a, aok := aHosts[ip]
 		add := func(kind ChangeKind, field, old, new string, sensitive bool) {

@@ -29,7 +29,7 @@ func newTestUI(t *testing.T) *ui {
 			return []netip.Prefix{netip.MustParsePrefix("192.168.1.0/24")}, nil
 		},
 		isElevated: func() bool { return true },
-	})
+	}, LoadSettings())
 	return u
 }
 

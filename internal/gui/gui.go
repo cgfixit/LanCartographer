@@ -131,7 +131,7 @@ type ui struct {
 // Run opens the LanCartographer window and blocks until it closes.
 func Run() error {
 	a := app.NewWithID("com.cgfixit.lancartographer")
-	settings, _ := LoadSettings()
+	settings := LoadSettings()
 	a.Settings().SetTheme(themeFor(settings.Theme))
 	w := a.NewWindow("LanCartographer")
 	w.Resize(fyne.NewSize(1280, 760))
@@ -139,7 +139,7 @@ func Run() error {
 	u := newUI(a, w, guiDeps{
 		localSubnets: discover.LocalSubnets,
 		isElevated:   winutil.IsElevated,
-	})
+	}, settings)
 	u.applyTheme(u.settings.Theme)
 
 	u.win.Show()
@@ -163,19 +163,19 @@ func Run() error {
 // newUI builds the full window content without showing it or running the
 // event loop, so tests can construct and drive the UI with fyne's test
 // harness. Behavior is identical to what Run() used to inline.
-func newUI(a fyne.App, w fyne.Window, deps guiDeps) *ui {
+func newUI(a fyne.App, w fyne.Window, deps guiDeps, settings AppSettings) *ui {
 	u := &ui{
-		app:     a,
-		win:     w,
-		store:   newHostStore(),
-		deps:    deps,
-		sortCol: 2,
-		sortAsc: true,
+		app:      a,
+		win:      w,
+		store:    newHostStore(),
+		deps:     deps,
+		sortCol:  2,
+		sortAsc:  true,
+		settings: settings,
 
 		throttle: 120 * time.Millisecond,
 	}
 
-	u.settings, _ = LoadSettings()
 	u.progress = widget.NewProgressBar()
 	u.progress.Hide() // shown only while a scan runs
 	u.buildTopBar()

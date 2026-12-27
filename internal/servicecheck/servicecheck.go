@@ -194,7 +194,7 @@ func ParseHost(input string, ifaceExists func(string) bool) (host string, litera
 		if err := checkLiteral(addr, ifaceExists); err != nil {
 			return "", netip.Addr{}, err
 		}
-		addr = unmap(addr)
+		addr = addr.Unmap()
 		return addr.String(), addr, nil
 	}
 	if strings.Contains(s, "%") {
@@ -209,18 +209,11 @@ func ParseHost(input string, ifaceExists func(string) bool) (host string, litera
 	return s, netip.Addr{}, nil
 }
 
-func unmap(a netip.Addr) netip.Addr {
-	if a.Is4In6() {
-		return a.Unmap()
-	}
-	return a
-}
-
 func checkLiteral(a netip.Addr, ifaceExists func(string) bool) error {
 	if a.Is4In6() && a.Zone() != "" {
 		return errors.New("An interface zone is only valid on a link-local IPv6 address.")
 	}
-	a = unmap(a)
+	a = a.Unmap()
 	if !a.IsValid() || a.IsUnspecified() || a.IsMulticast() || a == netip.AddrFrom4([4]byte{255, 255, 255, 255}) {
 		return errors.New("Enter one unicast host address.")
 	}
@@ -293,7 +286,7 @@ func Resolve(ctx context.Context, r Resolver, host string, ifaceExists func(stri
 	var addrs []netip.Addr
 	omitted := 0
 	for _, a := range found {
-		a = unmap(a)
+		a = a.Unmap()
 		if seen[a] {
 			continue
 		}
