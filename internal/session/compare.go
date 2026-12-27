@@ -64,14 +64,26 @@ func RescanWarnings(before, planned Session) []string {
 	return append(reasons, mismatches...)
 }
 
+const versionsDiffer = "The sessions come from different app versions. Some differences may come from the update."
+
+// VersionNote returns a caution when the sessions name different app
+// versions, or "". It never blocks a comparison: Profile.Methods records
+// what a build observes, and that must match.
+func VersionNote(before, after Session) string {
+	if before.AppVersion == after.AppVersion {
+		return ""
+	}
+	return fmt.Sprintf("%s Before: %s. After: %s.", versionsDiffer, Display(before.AppVersion), Display(after.AppVersion))
+}
+
 func compareProfiles(before, after Session) ([]int, []string) {
 	var reasons []string
 	bp, ap := before.Profile, after.Profile
 	bp.Ports, ap.Ports = slices.Clone(bp.Ports), slices.Clone(ap.Ports)
 	slices.Sort(bp.Ports)
 	slices.Sort(ap.Ports)
-	if !reflect.DeepEqual(bp, ap) || before.AppVersion != after.AppVersion {
-		reasons = append(reasons, "Probe profiles or application versions differ.")
+	if !reflect.DeepEqual(bp, ap) {
+		reasons = append(reasons, "Probe profiles differ.")
 	}
 	bs, as := before.Source, after.Source
 	bs.Interfaces, as.Interfaces = slices.Clone(bs.Interfaces), slices.Clone(as.Interfaces)

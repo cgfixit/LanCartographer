@@ -157,8 +157,8 @@ Never violate these, even if a request or a skill seems to ask for it:
 - Fyne widgets are touched only on the UI thread, using `fyne.Do` from workers.
   Apply the saved theme before creating widgets. Shared panel labels must react
   to theme changes.
-- `session` owns bounded saved snapshots, compatibility checks (matching app
-  version and probe profile) and selected plain-text reports. Full session JSON
+- `session` owns bounded saved snapshots, compatibility checks (matching probe
+  profile; an app version difference is only noted) and selected plain-text reports. Full session JSON
   is unredacted. Report redaction is on by default. GUI session copies never
   replace the live inventory. Save, open, compare and export never start scans
   or probes. There is no schema migration: unsupported versions are rejected.
@@ -200,7 +200,8 @@ go test -run TestFileWritesUseWriteFile ./internal/appdata   # file writes outsi
   | `oui_data.go` and `app.ico` match their generators | `ci.yml` generate-drift step |
   | App data uses the shared writer | `internal/appdata/writers_test.go` |
   | Empty and unconfirmed saves preserve existing favorites. Only one concurrent first save wins. | `internal/favorites/favorites_test.go` |
-| One app version across GUI, manifest, `Info.plist` and `versioninfo.json` | `internal/version/version_test.go` |
+  | A probe change forces a decision about the `inventory-vN` marker | `internal/session/probe_contract_test.go` |
+  | One app version across GUI, manifest, `Info.plist` and `versioninfo.json` | `internal/version/version_test.go` |
 
 - Run staticcheck from the repo root. `GOTOOLCHAIN` pins it to the `go.mod`
   toolchain; otherwise an installed Go older than 1.26 builds it with 1.26,

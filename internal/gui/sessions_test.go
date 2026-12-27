@@ -199,6 +199,16 @@ func TestSessionFilteredEvidence(t *testing.T) {
 	a.Hosts[0].Ports[0].State = model.PortOpen
 	v.before = &b
 	v.setAfter(a)
+	if strings.Contains(v.outcome.Text, "app versions") {
+		t.Fatal("matching app versions produced a note")
+	}
+	v.after.AppVersion = "0.2.0"
+	v.recompare()
+	if len(v.comparison.Changes) != 2 || !strings.Contains(v.outcome.Text, "Device details 1") || !strings.Contains(v.outcome.Text, "0.2.0") {
+		t.Fatalf("app version difference blocked or was not noted: %s", v.outcome.Text)
+	}
+	v.after.AppVersion = Version
+	v.recompare()
 	v.filter.SetSelected("Now open (1)")
 	if v.list.Length() != 1 || !strings.Contains(v.outcome.Text, "Device details 1") {
 		t.Fatal("missing category counts or incorrect filtered length")
