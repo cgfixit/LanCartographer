@@ -242,8 +242,8 @@ The main constraints are visible in [`internal/scan/engine.go`](https://github.c
 | [#80](https://github.com/cgfixit/LanCartographer/issues/80), native Windows acceptance | Closed 2026-11-26 as not planned. Phase 2 keeps the Windows 10 full matrix and Windows 11 smoke as the first `v*` tag gate. | Phase 2 and the release decision. |
 | [#89](https://github.com/cgfixit/LanCartographer/issues/89), 23-finding audit | Closed 2026-12-18. Twenty-two findings are fixed on main. Finding 8's `-N` fix (#118) is on main; its native no-prompt confirmation is deferred to phase 2 macOS acceptance. | Phase 0 (complete) and phase 2. |
 | [#90](https://github.com/cgfixit/LanCartographer/issues/90), audit remediation plan | Closed 2026-11-26 as a duplicate of #95. It contains research, PR grouping and decisions D1 through D10. | Phase 0 implementation detail and pending decisions. |
-| [#102](https://github.com/cgfixit/LanCartographer/issues/102), maintainability audit | Open. Proposes simplifying inventory store ownership, probe wrappers and adapter state. | Cleanup alongside phase 0; no behavior change. |
-| [#125](https://github.com/cgfixit/LanCartographer/issues/125), maintainability audit | Open. Proposes simplifying startup theme settings, the address-move map in session comparison and Check Service helpers. | Cleanup alongside phase 0; no behavior change. |
+| [#102](https://github.com/cgfixit/LanCartographer/issues/102), maintainability audit | Closed 2026-12-27 as completed. Inventory store, HTTP wrappers, adapter prefixes and Windows elevation landed in #103 (`16cb6a7`), #104 (`d129a56`), #105 (`240cd9a`) and #119 (`b79944e`). | Shipped. Remove from open work. |
+| [#125](https://github.com/cgfixit/LanCartographer/issues/125), maintainability audit | Implemented on `main` in #145 (`7bcdbf7`). Startup loads theme settings once, session comparison drops the forward address-move map, and Check Service uses `Addr.Unmap` and `slices.Contains`. | Shipped on `main`. |
 | [`docs/network-workbench-roadmap.md`](https://github.com/cgfixit/LanCartographer/blob/3181efb508d75dac65c48dc254b7aba8dec5c985/docs/network-workbench-roadmap.md) | Phases 0 through 2 describe shipped work. Phase 3 still needs Windows Connections, while other Windows diagnostics need separate admission. Phase 4 remains task-gated. Periodic Connections sampling and change highlighting are still unimplemented follow-ups. | Shipped-work removal, phases 3 through 5, and the deferred-boundary list. |
 
 #95 is the human-facing product roadmap. If the owner adopts this structure, replace the repository roadmap through a documentation-only PR and link to it rather than copying acceptance checklists into more issues. Keep issue comments for dated status and decisions.
@@ -298,7 +298,7 @@ First update stale planning material in a documentation-only change:
 
 - Replace the old roadmap with this consolidated structure after owner review.
 - Mark #82, #83 and #84 shipped in #22.
-- `AGENTS.md` names #95, #102 and #125 as open work; closed #22, #40, #80, #89 and #90 are consolidated into #95.
+- `AGENTS.md` names #95 as open work; closed #22, #40, #80, #89 and #90 are consolidated into #95. #102 closed as completed on 2026-12-27; #125 is implemented on `main` in #145 (`7bcdbf7`).
 - PR #93 is on main. Early #89 comments still call that PR a draft.
 - Preserve dated research and verification records. Do not rewrite old records to make them look current.
 
