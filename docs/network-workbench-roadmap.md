@@ -307,9 +307,7 @@ rules. For planning, these matter most:
 | [#82](https://github.com/cgfixit/LanCartographer/issues/82), [#83](https://github.com/cgfixit/LanCartographer/issues/83), [#84](https://github.com/cgfixit/LanCartographer/issues/84) | Shipped in #85 (address moves), #94 (expectations) and #86 (certificate expiry). |
 | [#89](https://github.com/cgfixit/LanCartographer/issues/89) | All 23 audit findings dispositioned. One native SMB confirmation moved to phase 2. |
 | [#102](https://github.com/cgfixit/LanCartographer/issues/102) | Shipped in #103, #104, #105 and #119. |
+| [#125](https://github.com/cgfixit/LanCartographer/issues/125), [#140](https://github.com/cgfixit/LanCartographer/issues/140) | Shipped in #145 and #144. |
 
-Rescan preparation (#138) and categorised change review (#139) also shipped.
-[#125](https://github.com/cgfixit/LanCartographer/issues/125) (#145) and
-[#140](https://github.com/cgfixit/LanCartographer/issues/140) (#144) are merged,
-but the issues were still open on 2026-12-27. The longer pre-consolidation text
-is in Git history at `df710aa`.
+Rescan preparation (#138) and categorised change review (#139) also shipped. The
+longer pre-consolidation text is in Git history at `df710aa`.
