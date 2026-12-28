@@ -192,10 +192,10 @@ or expectation check. Check the exit status (`set -o pipefail` helps in pipeline
 ![Native comparison of synthetic sessions](docs/verification/session-review/summary-dark.jpg)
 
 Comparison requires two completed sessions with matching context, requested
-range, port profile, application version and recorded source
-interfaces/platform; otherwise the view explains the mismatch and disables
-export. An upgrade, or a build with a different probe profile, can therefore
-require a new baseline. Cancelled or failed
+range, probe profile and recorded source interfaces/platform; otherwise the
+view explains the mismatch and disables export. Sessions from different app
+versions compare with a note. An update needs a new baseline only when it
+changes what the probes record. Cancelled or failed
 scans can be saved with partial observations but cannot supply a comparison.
 
 Differences are observations **at an IP address**, not device identity: an

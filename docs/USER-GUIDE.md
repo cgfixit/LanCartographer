@@ -116,16 +116,17 @@ A silent device can still be on the network. Use
    saved automatically, and replacing an existing file requires confirmation.
 2. Choose **Open before…** and **Prepare rescan…**. The preview checks
    baseline completion, time, app version, probe profile and current source
-   interfaces. A warning still lets you reuse the inputs. **Fill fields**
+   interfaces. A warning or version note still lets you reuse the inputs. **Fill fields**
    copies only the subnet and TCP ports, without sending probes or replacing
    inventory. Review them and choose **Scan** in the main window. The usual
    authorization checks apply. When finished, return to Sessions, choose
    **Use current scan** and enter the matching context. Alternatively, load
    a saved second session with **Open after…**.
 3. Read the compatibility result before selecting changes. Both sessions must
-   be complete and have matching context, range, probe profile, application
-   version and available source-interface/platform snapshots. After must not
-   predate Before. The context is your explicit label, not detected network
+   be complete and have matching context, range, probe profile and available
+   source-interface/platform snapshots. After must not predate Before.
+   Different app versions add a note, because an update can cause some
+   differences, such as a new vendor name. The context is your explicit label, not detected network
    identity; keep it consistent only when the two scans belong together.
 4. Filter the difference counts by category. **Previously open** includes
    timeouts and missing observations. Read the actual state in the row.

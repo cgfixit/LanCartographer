@@ -19,8 +19,8 @@ notice, and the notice appears again on the next launch.
 Back up saved sessions you want to retain, including files saved to custom
 paths. Session JSON is unredacted; store it privately. There is no automatic
 schema migration: unsupported session versions are rejected. Comparison also
-requires matching recorded application versions and probe profiles, so an
-upgrade may require a new baseline. Do not edit metadata just to bypass that
+requires matching probe profiles. A baseline from another app version still
+compares, with a note, unless the update changed what the probes record. Do not edit metadata just to bypass that
 check. See the [session workflow](USER-GUIDE.md#save-a-baseline-and-compare-a-change).
 
 ## Replace a downloaded build

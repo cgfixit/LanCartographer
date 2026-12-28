@@ -32,6 +32,9 @@ func Report(before, after Session, selected []int, redact bool, notes string) (s
 	var b strings.Builder
 	fmt.Fprintln(&b, "LanCartographer — selected comparison evidence")
 	fmt.Fprintln(&b, "Both scans completed with matching scope, profile and recorded source context.")
+	if before.AppVersion != after.AppVersion {
+		fmt.Fprintln(&b, versionsDiffer)
+	}
 	fmt.Fprintln(&b, "Observations are address-based; they do not establish permanent device identity.")
 	if slices.ContainsFunc(selected, func(i int) bool { return c.Changes[i].Address }) {
 		fmt.Fprintln(&b, "\"Matched by MAC\" pairs two addresses that reported one hardware address; it is not proof.")

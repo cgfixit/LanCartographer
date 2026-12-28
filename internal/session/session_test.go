@@ -169,7 +169,7 @@ func TestSessionUnconfirmedPortAndLegacyProfile(t *testing.T) {
 	if err != nil || opened.Hosts[0].Ports[1].State != model.PortUnconfirmed {
 		t.Fatalf("unconfirmed observation did not round-trip: %v", err)
 	}
-	if diff := Compare(before, opened); !slices.Contains(diff.Reasons, "Probe profiles or application versions differ.") || len(diff.Changes) != 0 {
+	if diff := Compare(before, opened); !slices.Contains(diff.Reasons, "Probe profiles differ.") || len(diff.Changes) != 0 {
 		t.Fatalf("legacy and current probe profiles compared: %+v", diff)
 	}
 	sameProfile := opened.Clone()
@@ -250,7 +250,7 @@ func TestSessionCompareCoverageAndObservations(t *testing.T) {
 		"site":           func(s *Session) { s.Context = "another-client" },
 		"source":         func(s *Session) { s.Source.Interfaces = []string{"vpn 198.51.100.1/32"} },
 		"missing source": func(s *Session) { s.Source.Error = "unavailable" },
-		"version":        func(s *Session) { s.AppVersion = "0.2.0" },
+		"methods":        func(s *Session) { s.Profile.Methods = "inventory-v2" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			a := b.Clone()
@@ -400,6 +400,35 @@ func TestSessionReportSelectionAndRedaction(t *testing.T) {
 	}
 }
 
+func TestSessionsCompareAcrossAppVersions(t *testing.T) {
+	b := fixture()
+	a := b.Clone()
+	if VersionNote(b, a) != "" {
+		t.Fatal("noted a version difference between equal versions")
+	}
+	a.Hosts[0].Ports[1].State = model.PortOpen
+	same, err := Report(b, a, []int{0}, true, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.AppVersion = "0.2.0\x1b[2J"
+	c := Compare(b, a)
+	if len(c.Reasons) != 0 || len(c.Changes) != 1 || len(RescanWarnings(b, a)) != 0 {
+		t.Fatalf("app version blocked a comparison with matching probe profiles: %+v", c)
+	}
+	note := VersionNote(b, a)
+	if !strings.Contains(note, "0.1.0") || !strings.Contains(note, "0.2.0") || strings.Contains(note, "\x1b") {
+		t.Fatalf("unexpected version note %q", note)
+	}
+	report, err := Report(b, a, []int{0}, true, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(report, versionsDiffer) || strings.Contains(report, "0.2.0") || strings.Contains(same, versionsDiffer) {
+		t.Fatalf("redacted report misstated the version difference:\n%s", report)
+	}
+}
+
 func TestRescanWarnings(t *testing.T) {
 	before := fixture()
 	next := before.Clone()
@@ -413,7 +442,7 @@ func TestRescanWarnings(t *testing.T) {
 	next.AppVersion = "later"
 	next.StartedAt = before.StartedAt.Add(-time.Hour)
 	warnings := strings.Join(RescanWarnings(before, next), " ")
-	for _, reason := range []string{"incomplete", "unavailable", "versions differ", "future"} {
+	for _, reason := range []string{"incomplete", "unavailable", "future"} {
 		if !strings.Contains(warnings, reason) {
 			t.Errorf("missing %q in %s", reason, warnings)
 		}

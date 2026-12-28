@@ -189,9 +189,12 @@ func (v *sessionsView) prepareRescan() {
 	if len(ports) > 12 {
 		sample += fmt.Sprintf(" … (%d ports total)", len(ports))
 	}
-	status := "Profile, version and source match now. Use the same site context after the scan."
+	status := "Profile and source match now. Use the same site context after the scan."
 	if warnings := session.RescanWarnings(*b, planned); len(warnings) > 0 {
 		status = "Comparison unavailable with current settings. " + strings.Join(warnings, " ")
+	}
+	if note := session.VersionNote(*b, planned); note != "" {
+		status += "\n\n" + note
 	}
 	body := widget.NewLabel(fmt.Sprintf("Subnet   %s\nTCP ports   %s\n\n%s\n\nThis replaces only the two input fields. Review them in the main window and choose Scan when ready.", b.Target, sample, status))
 	body.Wrapping = fyne.TextWrapWord
@@ -291,6 +294,11 @@ func (v *sessionsView) recompare() {
 		}
 	}
 	v.resetChangeFilter()
+	if v.before != nil && v.after != nil && len(v.comparison.Reasons) == 0 {
+		if note := session.VersionNote(*v.before, *v.after); note != "" {
+			v.outcome.SetText(v.outcome.Text + "\n" + note)
+		}
+	}
 	v.updatePreview()
 }
 
