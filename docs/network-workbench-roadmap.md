@@ -1,6 +1,7 @@
 # LanCartographer network workbench roadmap
 
-Reviewed 2026-12-27 against `main` at `df710aa`. This is the single long-term
+Reviewed 2026-12-27 against `main` at `df710aa`; E4 status updated 2026-12-28.
+This is the single long-term
 plan. [Issue #95](https://github.com/cgfixit/LanCartographer/issues/95) is the
 index for status and owner decisions;
 [feature research](research/feature-research-2026-12-27.md) holds the evidence,
@@ -26,7 +27,7 @@ verify the service → share selected evidence.
 | 7 | [Cross-vantage reconciliation](#phase-7-reconcile-local-listeners-with-other-vantages) | Proposed | Phases 3 and 6 |
 | 8 | [External-exposure retests](#phase-8-add-authorized-external-exposure-review) | Proposed | Phase 3 |
 | 9 | [Local integrity diffs](#phase-9-add-narrow-local-integrity-diffs) | Proposed | Approved evidence set |
-| E | [Enhancements to shipped features](#track-e-enhance-shipped-features) | Proposed 2026-12-27 | Owner choice |
+| E | [Enhancements to shipped features](#track-e-enhance-shipped-features) | E4 shipped in #148; the rest proposed | Owner choice |
 
 Phases 5 through 9 are later options. They must not delay the first release.
 
@@ -93,9 +94,9 @@ Gates the first `v*` tag, not every PR. Test one named commit with a disposable
   blocks guest fallback.
 - **Native Mac:** scan an owned SMB host that requires authentication and
   confirm `smbutil view -N` never prompts (#89 finding 8, fixed in #118).
-- **Version decision:** comparison requires equal `AppVersion`, so every
-  release invalidates saved baselines. Choose an option under
-  [pending decisions](#pending-owner-decisions) before changing the version.
+- **Baselines across versions:** open a synthetic baseline from another app
+  version and confirm it compares with a note. #148 was
+  [rendered on Linux only](verification/session-version-compat-2026-12-27.md).
 - **Tag name:** the app reports `0.1.0`, while `SECURITY.md` starts its support
   policy at v1.0.0. Align them when choosing the tag.
 
@@ -215,7 +216,8 @@ Nothing runs after the window closes.
 
 ## Track E. Enhance shipped features
 
-Small, independent slices proposed on 2026-12-27. None is approved. Reasoning
+Small, independent slices proposed on 2026-12-27. E4 shipped in #148; no other
+item is approved. Reasoning
 and sources are in the
 [research record](research/feature-research-2026-12-27.md#candidates).
 
@@ -224,7 +226,7 @@ and sources are in the
 | E1 | **Embed the full IEEE vendor registry** (recommended first) | `internal/oui/data.csv` has 16 prefixes, so most vendors are blank | Binary size; confirm redistribution terms |
 | E2 | **Explain macOS Local Network denial and withheld MACs** | A denied scan can look like an empty network, and macOS 27 can hide MACs without an error | Apple offers no simple permission query; wording must stay tentative |
 | E3 | **Scale certificate warnings to lifetime** | Fixed 14- and 30-day windows will flag healthy 45-day certificates | Needs `NotBefore`, which is a schema and probe-profile change for sessions |
-| E4 | **Compare sessions across app versions** when the probe profile matches | Any version bump invalidates every baseline | The profile string must change whenever probe meaning changes |
+| E4 | **Compare sessions across app versions** when the probe profile matches. **Shipped in #148.** | Any version bump invalidated every baseline | A test forces a decision on the `inventory-vN` marker when probe code changes, but does not cover `internal/scan/engine.go` |
 | E5 | **Label private (randomized) MACs** in the vendor column | Explains a blank that no registry can fill | None significant; ship with E1 |
 | E6 | **Sign releases** with Developer ID and Artifact Signing | Smoother first launch and stable macOS permission tracking | Cost, identity checks and CI secrets, which need owner approval |
 
@@ -259,14 +261,16 @@ plugin framework or graph database for this.
 |---|---|
 | Phase order above | Adopt it, with phases 5 to 9 outside the first-release gate. |
 | Separate observation artifacts | Approve before any new evidence schema. |
-| Saved baselines across releases | **E4: warn on a different app version, block only on a different probe profile.** Alternatives: accept that baselines expire each release, or hold the version at `0.1.0`. |
-| Track E order | E1 with E5, then E4 before the first tag, then E2. |
+| Track E order | E1 with E5, then E2. |
 | Intel macOS builds | Announce an end date before GitHub retires the Intel runner in fall 2027. |
 | Phase 3 gate | Record one real operator use of Check Service. |
 | Audit-plan PR shape (#90 D1) | Keep one concern per PR. |
 | macOS ARP and SMB evidence (#90 D7) | Settle through the phase 2 SMB check. |
 | Native macOS neighbor reader (#90 D9) | Drop it. Two tests place the macOS 27 block at the routing socket it would read. |
 | Phase 5, 6, 8 and 9 scope | Decide per item. This list is not blanket approval. |
+
+**Decided 2026-12-27:** saved baselines survive releases. A different app version
+adds a note; only a different probe profile blocks comparison (E4, #148).
 
 ## Boundaries for every phase
 
