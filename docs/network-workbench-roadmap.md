@@ -48,10 +48,14 @@ Phases 5 through 9 are later options. They must not delay the first release.
 
 Owner-approved order (#40, 2026-11-16 and 2026-11-20):
 
-1. **Harden `macdiag.Run`** with no behavior change: a required deadline, typed
-   missing/timeout/exit errors, and the interface validator moved into the
-   shared package. Keep the output caps, fixed environment, `WaitDelay` and
-   child reaping. Add a bounded line callback only when Path Trace needs it.
+1. **Harden `macdiag.Run`** with no behavior change: a required positive
+   timeout rejected before any subprocess starts, typed missing-binary,
+   timeout and non-zero-exit errors that still unwrap to `os.ErrNotExist`,
+   `context.DeadlineExceeded` and `*exec.ExitError`, and
+   `ValidDiagnosticInterface` moved into `internal/macdiag`. Keep the output
+   caps, fixed environment, `WaitDelay` and child reaping. Parent cancellation
+   and deadlines still take precedence over the output-limit error. Add a
+   bounded line callback only when Path Trace needs it.
 2. **Qualify the helpers** on native Apple silicon: exact argv, exit codes,
    timing and redacted output for `ipconfig`, `scutil --proxy`, `networksetup`,
    `socketfilterfw`, `nettop` and `traceroute`. Drop anything that needs

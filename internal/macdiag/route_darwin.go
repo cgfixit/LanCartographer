@@ -13,6 +13,8 @@ import (
 	"unicode"
 )
 
+const localReadTimeout = 2 * time.Second
+
 const localReadLimit = 64 << 10
 
 var errNoRoute = errors.New("macOS did not find a route for this destination")
@@ -60,9 +62,7 @@ func ReadResolverConfiguration(ctx context.Context) (string, error) {
 }
 
 func readLocalConfiguration(parent context.Context, path string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
-	defer cancel()
-	stdout, stderr, err := Run(ctx, localReadLimit, path, args...)
+	stdout, stderr, err := Run(parent, localReadTimeout, localReadLimit, path, args...)
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrOutputLimit) {
 		return "", err
 	}

@@ -9,9 +9,7 @@ import (
 )
 
 func ReadConnections(parent context.Context) (Snapshot, error) {
-	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
-	defer cancel()
-	stdout, stderr, err := Run(ctx, 1<<20, "/usr/sbin/lsof", "-nP", "-iTCP", "-iUDP", "-F0pcftPnT")
+	stdout, stderr, err := Run(parent, 2*time.Second, 1<<20, "/usr/sbin/lsof", "-nP", "-iTCP", "-iUDP", "-F0pcftPnT")
 	return connectionSnapshot(stdout, stderr, err)
 }
 
