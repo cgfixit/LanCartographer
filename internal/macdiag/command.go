@@ -90,7 +90,10 @@ func wrapRunError(err error) error {
 		return nil
 	}
 	if errors.Is(err, os.ErrNotExist) || errors.Is(err, exec.ErrNotFound) {
-		return fmt.Errorf("%w: %w", ErrMissingBinary, err)
+		// Windows reports a missing absolute helper as exec.ErrNotFound
+		// ("executable file not found in %PATH%"), which does not match
+		// os.ErrNotExist. Callers still key off os.ErrNotExist.
+		return fmt.Errorf("%w: %w: %w", ErrMissingBinary, os.ErrNotExist, err)
 	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
