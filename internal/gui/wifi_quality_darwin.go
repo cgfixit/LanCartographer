@@ -43,6 +43,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/local/lancartographer/internal/macdiag"
 )
 
 const wifiDiagnosticsAvailable = true
@@ -53,7 +55,7 @@ func measureWiFi(ctx context.Context) (wifiSample, error) {
 		at: time.Now(), iface: C.GoString(&link.name[0]), signal: int(link.rssi),
 		noise: int(link.noise), channel: int(link.channel), tx: float64(link.tx),
 	}
-	if !validDiagnosticInterface(sample.iface) || sample.signal >= 0 {
+	if !macdiag.ValidDiagnosticInterface(sample.iface) || sample.signal >= 0 {
 		return wifiSample{}, errors.New("No active Wi-Fi link. Join a Wi-Fi network and try again")
 	}
 	switch link.band {

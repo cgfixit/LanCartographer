@@ -49,10 +49,13 @@ Follow the existing slices: `connections_*` and `route_*` in
   rows. Cap the row count. Reject control characters before anything is
   rendered or copied.
 - **Reader**: `internal/macdiag/<name>_darwin.go`. Build argv from typed
-  values in this platform file. Call `macdiag.Run`, which fixes `PATH` and
-  `LC_ALL=C` and caps each output stream.
-- **Deadline**: `macdiag.Run` has none of its own. Wrap the context with
-  `context.WithTimeout` at the call site. Local reads use about 2 s.
+  values in this platform file. Call `macdiag.Run` with an explicit positive
+  timeout. `Run` fixes `PATH` and `LC_ALL=C`, caps each output stream, and
+  rejects a zero or negative timeout before starting the helper.
+- **Deadline**: pass the timeout to `macdiag.Run`. A parent context deadline
+  still applies and can end the helper sooner. Local reads use about 2 s.
+  Wi-Fi gateway checks share one 18 s deadline across the route lookup and
+  ping.
 - **Errors**: map helper failures to a short sentence the user can act on.
   Do not show raw stderr.
 - **GUI**: `internal/gui/<name>_darwin.go` (`//go:build cgo`) holds the

@@ -25,12 +25,12 @@ func TestConnectionsEmptyAndPartial(t *testing.T) {
 func TestDiagnosticCommandCancelsAndBounds(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
-	if _, _, err := Run(ctx, 1024, "/bin/sleep", "10"); !errors.Is(err, context.DeadlineExceeded) {
+	if _, _, err := Run(ctx, 100*time.Millisecond, 1024, "/bin/sleep", "10"); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("timeout = %v", err)
 	}
 	for _, args := range [][]string{{"/usr/bin/yes"}, {"/bin/sh", "-c", "exec /usr/bin/yes >&2"}} {
 		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
-		_, _, err := Run(ctx, 1024, args[0], args[1:]...)
+		_, _, err := Run(ctx, 2*time.Second, 1024, args[0], args[1:]...)
 		cancel()
 		if !errors.Is(err, ErrOutputLimit) {
 			t.Fatalf("output cap = %v", err)

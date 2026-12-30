@@ -79,11 +79,30 @@ func runQualityCommand(parent context.Context, path string, args ...string) (qua
 }
 
 func runDiagnosticCommand(parent context.Context, path string, args ...string) ([]byte, error) {
-	stdout, _, err := macdiag.Run(parent, qualityOutputLimit, path, args...)
+	timeout, err := remainingDiagnosticTimeout(parent, qualityTimeout)
+	if err != nil {
+		return nil, err
+	}
+	stdout, _, err := macdiag.Run(parent, timeout, qualityOutputLimit, path, args...)
 	if errors.Is(err, macdiag.ErrOutputLimit) {
 		return nil, errQualityOutputLimit
 	}
 	return stdout, err
+}
+
+func remainingDiagnosticTimeout(parent context.Context, fallback time.Duration) (time.Duration, error) {
+	if err := parent.Err(); err != nil {
+		return 0, err
+	}
+	deadline, ok := parent.Deadline()
+	if !ok {
+		return fallback, nil
+	}
+	remaining := time.Until(deadline)
+	if remaining <= 0 {
+		return 0, context.DeadlineExceeded
+	}
+	return remaining, nil
 }
 
 type qualityView struct {
@@ -280,21 +299,9 @@ func (u *ui) finishInternetQuality(job *qualityJob, err error, render func()) {
 	u.refreshQualityControls()
 }
 
-func validDiagnosticInterface(name string) bool {
-	if len(name) == 0 || len(name) > 15 {
-		return false
-	}
-	for _, c := range name {
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
-			return false
-		}
-	}
-	return true
-}
-
 func formatInternetQuality(r qualityResult) string {
 	iface := r.Interface
-	if !validDiagnosticInterface(iface) {
+	if !macdiag.ValidDiagnosticInterface(iface) {
 		iface = "Unavailable"
 	}
 	return fmt.Sprintf("Download  %.1f Mbps\nUpload  %.1f Mbps\nIdle latency  %.1f ms\nResponsiveness under load  %.0f RPM\nInterface  %s",
