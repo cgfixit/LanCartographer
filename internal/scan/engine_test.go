@@ -64,7 +64,7 @@ func lastOf(evs []Event, k EventKind) (Event, bool) {
 // are served from the given values. Name cache I/O is stubbed to empty.
 func fakeAliveDeps(emitScan func(emit func(model.Port)), shares []model.Share, shareErr error, nb, mdns, mac string, macErr error, elevated bool) deps {
 	d := defaultDeps(probe.Options{DialTimeout: time.Second})
-	d.dial = func(context.Context, netip.Addr, int) bool { return true }
+	d.dial = func(context.Context, netip.Addr, int) error { return nil }
 	d.arp = func(netip.Addr) bool { return false }
 	d.icmp = nil
 	if emitScan != nil {
@@ -104,8 +104,11 @@ func TestRun_SelectedPortOnly(t *testing.T) {
 	opts := probe.Options{Ports: []int{port}, DialTimeout: 100 * time.Millisecond, ProbeTimeout: 100 * time.Millisecond, Concurrency: 8}
 	d := fakeAliveDeps(nil, nil, nil, "fixture", "", "", nil, true)
 	realDial := tcpDial(opts.DialTimeout)
-	d.dial = func(ctx context.Context, ip netip.Addr, p int) bool {
-		return p == port && realDial(ctx, ip, p)
+	d.dial = func(ctx context.Context, ip netip.Addr, p int) error {
+		if p != port {
+			return context.DeadlineExceeded
+		}
+		return realDial(ctx, ip, p)
 	}
 	evs, err := runCollect(context.Background(), netip.MustParsePrefix("127.0.0.1/32"), opts, d)
 	if err != nil {
@@ -394,11 +397,11 @@ func TestRun_CancelUnwindsFast(t *testing.T) {
 	var active sync.WaitGroup // dial goroutines still blocked
 	d := defaultDeps(probe.Options{DialTimeout: time.Second})
 	d.icmp = nil
-	d.dial = func(ctx context.Context, _ netip.Addr, _ int) bool {
+	d.dial = func(ctx context.Context, _ netip.Addr, _ int) error {
 		active.Add(1)
 		<-ctx.Done()
 		active.Done()
-		return false
+		return context.DeadlineExceeded
 	}
 	d.arp = func(netip.Addr) bool { return false }
 	d.scan = func(context.Context, netip.Addr, probe.Options, *probe.Limiter, func(model.Port)) {}
@@ -451,7 +454,7 @@ func TestRun_DeadHosts(t *testing.T) {
 	// Two dead hosts: no host/port/share events, progress marches 0.5 -> 1.
 	d := defaultDeps(probe.Options{DialTimeout: time.Second})
 	d.icmp = nil
-	d.dial = func(context.Context, netip.Addr, int) bool { return false }
+	d.dial = func(context.Context, netip.Addr, int) error { return context.DeadlineExceeded }
 	d.arp = func(netip.Addr) bool { return false }
 
 	opts := probe.Options{Ports: []int{445, 80}, Concurrency: 4}
@@ -482,7 +485,7 @@ func TestRun_ProgressOrdered(t *testing.T) {
 	// Contending workers must deliver every completion in increasing order,
 	// even when the consumer forces channel backpressure.
 	d := fakeAliveDeps(nil, nil, nil, "", "", "", nil, true)
-	d.dial = func(context.Context, netip.Addr, int) bool { return false }
+	d.dial = func(context.Context, netip.Addr, int) error { return context.DeadlineExceeded }
 	d.arp = func(netip.Addr) bool { return false }
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -587,7 +590,7 @@ func TestRun_ICMPFallbackCancellation(t *testing.T) {
 		defer cancel()
 		calls := 0
 		d := deps{
-			dial: func(context.Context, netip.Addr, int) bool { return false },
+			dial: func(context.Context, netip.Addr, int) error { return context.DeadlineExceeded },
 			arp:  func(netip.Addr) bool { return false },
 			icmp: func(ctx context.Context, _ netip.Addr) bool {
 				calls++

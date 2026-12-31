@@ -130,14 +130,14 @@ func defaultDeps(opts probe.Options) deps {
 
 // tcpDial is the real DialFunc: one TCP connect, closed immediately.
 func tcpDial(timeout time.Duration) discover.DialFunc {
-	return func(ctx context.Context, ip netip.Addr, port int) bool {
+	return func(ctx context.Context, ip netip.Addr, port int) error {
 		d := net.Dialer{Timeout: timeout}
 		conn, err := d.DialContext(ctx, "tcp", netip.AddrPortFrom(ip, uint16(port)).String())
 		if err != nil {
-			return false
+			return err
 		}
 		conn.Close()
-		return true
+		return nil
 	}
 }
 

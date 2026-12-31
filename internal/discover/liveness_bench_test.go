@@ -23,7 +23,7 @@ func BenchmarkAlive_FastFail(b *testing.B) {
 		{name: "normal", extra: normal},
 		{name: "wide", extra: benchPorts(10000, 4096)},
 	}
-	dial := func(context.Context, netip.Addr, int) bool { return false }
+	dial := func(context.Context, netip.Addr, int) error { return errNoAnswer }
 	arp := func(netip.Addr) bool { return false }
 	for _, tc := range cases {
 		b.Run(tc.name, func(b *testing.B) {
@@ -58,10 +58,10 @@ func BenchmarkAlive_Cancel(b *testing.B) {
 				ctx, cancel := context.WithCancel(context.Background())
 				started := make(chan struct{})
 				var once sync.Once
-				dial := func(ctx context.Context, _ netip.Addr, _ int) bool {
+				dial := func(ctx context.Context, _ netip.Addr, _ int) error {
 					once.Do(func() { close(started) })
 					<-ctx.Done()
-					return false
+					return errNoAnswer
 				}
 				done := make(chan struct{})
 				go func() {

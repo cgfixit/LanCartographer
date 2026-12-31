@@ -61,7 +61,7 @@ func TestDisplayHelpers(t *testing.T) {
 	if got := portsCell(host("10.0.0.2")); got != "" {
 		t.Fatalf("portsCell without open ports = %q", got)
 	}
-	for in, want := range map[string]string{"tcp": "TCP connection", "arp": "ARP cache", "icmp": "Ping (ICMP echo)", "": "—", "other": "other"} {
+	for in, want := range map[string]string{"tcp": "TCP connection", "tcp-refused": "TCP refusal (no open port)", "arp": "ARP cache", "icmp": "Ping (ICMP echo)", "": "—", "other": "other"} {
 		if got := foundViaLabel(in); got != want {
 			t.Fatalf("foundViaLabel(%q) = %q, want %q", in, got, want)
 		}
