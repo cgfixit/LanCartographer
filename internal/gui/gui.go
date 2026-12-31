@@ -680,6 +680,10 @@ func (u *ui) onStop() {
 
 // onSaveFavorites persists the current inventory as favorites.
 func (u *ui) onSaveFavorites() {
+	if u.scanning {
+		dialog.ShowInformation("Scan in progress", "Stop the scan before saving favorites.", u.win)
+		return
+	}
 	hosts := u.store.snapshot()
 	saved := func() { u.statusErr.SetText("Saved " + plural(len(hosts), "favorite")) }
 	err := favorites.Save(hosts, false)
@@ -696,6 +700,10 @@ func (u *ui) onSaveFavorites() {
 		}
 		dialog.ShowConfirm("Replace saved favorites?", message, func(yes bool) {
 			if !yes {
+				return
+			}
+			if u.scanning {
+				dialog.ShowInformation("Scan in progress", "Stop the scan before saving favorites.", u.win)
 				return
 			}
 			if err := favorites.Save(hosts, true); err != nil {
@@ -739,12 +747,27 @@ func (u *ui) onLoadFavorites() {
 
 // onExport collects the destination without opening it before replacement.
 func (u *ui) onExport() {
+	if u.scanning {
+		dialog.ShowInformation("Scan in progress", "Stop the scan before exporting the inventory.", u.win)
+		return
+	}
+	if u.store.len() == 0 {
+		u.statusErr.SetText("Nothing to export: the inventory is empty")
+		return
+	}
 	path, err := appdata.Path("inventory.csv")
 	if err != nil {
 		dialog.ShowError(err, u.win)
 		return
 	}
 	showSavePath(u.win, "Export inventory", path, func(path string) error {
+		if u.scanning {
+			return fmt.Errorf("export: stop the scan before exporting the inventory")
+		}
+		hosts := u.store.snapshot()
+		if len(hosts) == 0 {
+			return fmt.Errorf("export: nothing to export: the inventory is empty")
+		}
 		format := "csv"
 		switch strings.ToLower(filepath.Ext(path)) {
 		case ".csv":
@@ -753,7 +776,7 @@ func (u *ui) onExport() {
 		default:
 			return fmt.Errorf("export: enter a .csv or .json file path")
 		}
-		return export.ToFile(path, u.store.snapshot(), format)
+		return export.ToFile(path, hosts, format)
 	})
 }
 
