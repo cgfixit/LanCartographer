@@ -60,13 +60,17 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          if [ ! -f internal/version/version.go ]; then
+            echo "internal/version/version.go is missing." >&2
+            exit 1
+          fi
           current=$(sed -n 's/^const Current = "\([^"]*\)"$/\1/p' internal/version/version.go)
           if [ -z "$current" ] || [ "$(printf '%s\n' "$current" | wc -l)" -ne 1 ]; then
             echo "Could not read a single version.Current from internal/version/version.go." >&2
             exit 1
           fi
-          if [ "${TAG#v}" != "$current" ]; then
-            echo "Release tag $TAG does not match version.Current ($current)." >&2
+          if [ "$TAG" != "v$current" ]; then
+            echo "Release tag $TAG does not match version.Current ($current); expected v$current." >&2
             exit 1
           fi
           echo "Release tag $TAG matches version.Current ($current)."
@@ -233,7 +237,7 @@ jobs:
 
   release:
     name: Publish all platform assets
-    needs: [build, build-macos]
+    needs: [build, build-macos, guard]
     # Scheduled and branch runs have no tag to release; they stop after the
     # verified builds instead of failing to find a release tag.
     if: startsWith(github.ref, 'refs/tags/v') && (github.event_name != 'workflow_dispatch' || inputs.publish)
