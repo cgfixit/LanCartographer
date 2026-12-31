@@ -30,6 +30,17 @@ const (
 	ShareIPC   = "ipc"
 )
 
+// SharesAccessDenied is the Remark on the synthetic share record written
+// when a host refuses share enumeration. The wire value is part of saved
+// inventory, CLI output, and session JSON.
+const SharesAccessDenied = "shares: access denied"
+
+// IsSharesAccessDenied reports whether s is that synthetic record: empty
+// Name and Remark equal to SharesAccessDenied.
+func IsSharesAccessDenied(s Share) bool {
+	return s.Name == "" && s.Remark == SharesAccessDenied
+}
+
 // Port is one probed TCP port on a host.
 type Port struct {
 	Number  int
@@ -121,8 +132,8 @@ func (h Host) SharesSummary() string {
 	if len(h.Shares) == 0 {
 		return "0 shares"
 	}
-	if len(h.Shares) == 1 && h.Shares[0].Name == "" && h.Shares[0].Remark == "shares: access denied" {
-		return h.Shares[0].Remark
+	if len(h.Shares) == 1 && IsSharesAccessDenied(h.Shares[0]) {
+		return SharesAccessDenied
 	}
 	return fmt.Sprintf("%d shares (first %s)", len(h.Shares), h.Shares[0].UNC)
 }

@@ -284,7 +284,7 @@ func sharesCell(h model.Host) string {
 	}
 	if len(parts) == 0 {
 		if len(h.Shares) > 0 {
-			return "shares: access denied"
+			return model.SharesAccessDenied
 		}
 		return ""
 	}
