@@ -64,6 +64,68 @@ func runCLI(d deps, args ...string) (code int, stdout, stderr string) {
 	return code, outBuf.String(), errBuf.String()
 }
 
+// failIfStartedDeps fails the test if discovery or scanning starts. Help
+// and parse errors must return before either of those calls.
+func failIfStartedDeps(t *testing.T) deps {
+	t.Helper()
+	return deps{
+		localSubnets: func(bool) ([]netip.Prefix, error) {
+			t.Fatal("discovery started")
+			return nil, nil
+		},
+		scanRun: func(context.Context, netip.Prefix, probe.Options, chan<- scan.Event) error {
+			t.Fatal("scan started")
+			return nil
+		},
+		exportToFile: func(string, []model.Host, string) error {
+			t.Fatal("export started")
+			return nil
+		},
+		needsConfirmation: func(netip.Prefix, []netip.Prefix) bool {
+			t.Fatal("authorization check started")
+			return true
+		},
+	}
+}
+
+func TestHelpExits0(t *testing.T) {
+	for _, args := range [][]string{
+		{"--help"},
+		{"-help"},
+		{"-h"},
+		{"--help", "--json", "-"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			code, stdout, stderr := runCLI(failIfStartedDeps(t), args...)
+			if code != 0 || stdout != "" || !strings.Contains(stderr, "Usage of lancartographer:") {
+				t.Fatalf("exit=%d stdout=%q stderr=%q, want exit 0, empty stdout, usage on stderr", code, stdout, stderr)
+			}
+		})
+	}
+}
+
+func TestHelpParseErrorsStillExit2(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"unknown flag", []string{"--bogus"}, "flag provided but not defined"},
+		{"missing range value", []string{"--range"}, "flag needs an argument"},
+		{"missing json value", []string{"--json"}, "flag needs an argument"},
+		{"invalid timeout", []string{"--timeout", "not-a-duration"}, "invalid value"},
+		{"invalid concurrency", []string{"--concurrency", "abc"}, "invalid value"},
+		{"positional help after terminator", []string{"--", "--help"}, "unexpected argument"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code, stdout, stderr := runCLI(failIfStartedDeps(t), tc.args...)
+			if code != 2 || stdout != "" || !strings.Contains(stderr, tc.want) {
+				t.Fatalf("exit=%d stdout=%q stderr=%q, want exit 2 containing %q", code, stdout, stderr, tc.want)
+			}
+		})
+	}
+}
+
 func TestUnknownFlagExits2(t *testing.T) {
 	code, _, stderr := runCLI(fakeDeps([]string{"192.168.1.0/24"}), "--bogus")
 	if code != 2 {
