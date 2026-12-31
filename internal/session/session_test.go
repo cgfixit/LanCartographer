@@ -429,6 +429,37 @@ func TestSessionsCompareAcrossAppVersions(t *testing.T) {
 	}
 }
 
+func TestSessionCompareSourceNetworks(t *testing.T) {
+	base := []string{"Wi-Fi 2 192.0.2.5/24", "Wi-Fi 2 2001:db8::aaaa/64", "Wi-Fi 2 fe80::1/64"}
+	for _, tc := range []struct {
+		name  string
+		after []string
+		want  bool
+	}{
+		{"IPv6 privacy address rotated", []string{"Wi-Fi 2 192.0.2.5/24", "Wi-Fi 2 2001:db8::bbbb/64", "Wi-Fi 2 fe80::1/64"}, true},
+		{"IPv6 gone", []string{"Wi-Fi 2 192.0.2.5/24"}, true},
+		{"new lease on the same network", []string{"Wi-Fi 2 192.0.2.77/24"}, true},
+		{"other IPv4 network", []string{"Wi-Fi 2 198.51.100.5/24"}, false},
+		{"other prefix length", []string{"Wi-Fi 2 192.0.2.5/25"}, false},
+		{"other interface", []string{"Ethernet 192.0.2.5/24"}, false},
+		{"VPN joined", append(slices.Clone(base), "utun4 203.0.113.9/32"), false},
+		{"unreadable entry", append(slices.Clone(base), "odd"), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := fixture()
+			b.Source.Interfaces = base
+			a := b.Clone()
+			a.Source.Interfaces = tc.after
+			if c := Compare(b, a); (len(c.Reasons) == 0) != tc.want {
+				t.Fatalf("comparable = %v, want %v: %v", !tc.want, tc.want, c.Reasons)
+			}
+			if w := RescanWarnings(b, a); (len(w) == 0) != tc.want {
+				t.Fatalf("rescan preview disagrees with Compare: %v", w)
+			}
+		})
+	}
+}
+
 func TestRescanWarnings(t *testing.T) {
 	before := fixture()
 	next := before.Clone()
