@@ -28,6 +28,7 @@ now live in [`build/`](../build), and the README images in
 
 | Record | Coverage |
 | --- | --- |
+| [Refused hosts and baseline source networks, 2026-12-31](verification/refused-host-baseline-2026-12-31.md) | CLI before/after for a host that refuses every port, hosted Windows refusal timing, rendered X11 details panel, and synthetic source-network comparisons |
 | [Comparing across app versions, 2026-12-27](verification/session-version-compat-2026-12-27.md) | Older-version baseline compared with a note, probe-profile mismatch still blocked, redacted export; Linux/Xvfb only |
 | [Review session changes, 2026-12-17](verification/session-review-2026-12-17.md) | Category filters, device details, hidden selections and native redacted export |
 | [Prepare a rescan, 2026-12-17](verification/session-rescan-2026-12-17.md) | Native preview, compatibility warning, field reuse, refusal and authorized loopback comparison |

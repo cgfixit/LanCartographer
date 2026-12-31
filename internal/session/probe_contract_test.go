@@ -20,7 +20,7 @@ import (
 // different. These values pair the marker with the code it describes.
 const (
 	contractMarker = "inventory-v4"
-	contractHash   = "30abddfaa004d3a5"
+	contractHash   = "8205e717f63338aa"
 )
 
 var contractSources = []string{
