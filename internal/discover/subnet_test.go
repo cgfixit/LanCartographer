@@ -154,3 +154,168 @@ func TestLocalSubnetsPropagatesError(t *testing.T) {
 		t.Fatal("LocalSubnets with failing adapter source returned nil error")
 	}
 }
+
+func prefixesEqual(got, want []netip.Prefix) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestLocalSubnetsDedupesEthernetAndWiFiOnSameSubnet(t *testing.T) {
+	fakeAdapters(t, []winutil.AdapterPrefix{
+		ap("192.168.1.10/24", ifTypeEthernet, true),
+		ap("192.168.1.20/24", ifTypeWiFi, true),
+	}, nil)
+	want := []netip.Prefix{mustPrefix(t, "192.168.1.0/24")}
+	for _, includeVirtual := range []bool{false, true} {
+		got, err := LocalSubnets(includeVirtual)
+		if err != nil {
+			t.Fatalf("LocalSubnets(%v): %v", includeVirtual, err)
+		}
+		if !prefixesEqual(got, want) {
+			t.Fatalf("LocalSubnets(%v) = %v, want %v", includeVirtual, got, want)
+		}
+	}
+}
+
+func TestLocalSubnetsKeepsDistinctSubnets(t *testing.T) {
+	fakeAdapters(t, []winutil.AdapterPrefix{
+		ap("192.168.1.10/24", ifTypeEthernet, true),
+		ap("10.0.0.5/24", ifTypeWiFi, true),
+	}, nil)
+	want := []netip.Prefix{
+		mustPrefix(t, "192.168.1.0/24"),
+		mustPrefix(t, "10.0.0.0/24"),
+	}
+	for _, includeVirtual := range []bool{false, true} {
+		got, err := LocalSubnets(includeVirtual)
+		if err != nil {
+			t.Fatalf("LocalSubnets(%v): %v", includeVirtual, err)
+		}
+		if !prefixesEqual(got, want) {
+			t.Fatalf("LocalSubnets(%v) = %v, want %v", includeVirtual, got, want)
+		}
+	}
+}
+
+func TestLocalSubnetsKeepsOverlappingDifferentPrefixes(t *testing.T) {
+	fakeAdapters(t, []winutil.AdapterPrefix{
+		ap("10.0.0.10/22", ifTypeEthernet, true),
+		ap("10.0.1.10/24", ifTypeWiFi, true),
+	}, nil)
+	want := []netip.Prefix{
+		mustPrefix(t, "10.0.0.0/22"),
+		mustPrefix(t, "10.0.1.0/24"),
+	}
+	for _, includeVirtual := range []bool{false, true} {
+		got, err := LocalSubnets(includeVirtual)
+		if err != nil {
+			t.Fatalf("LocalSubnets(%v): %v", includeVirtual, err)
+		}
+		if !prefixesEqual(got, want) {
+			t.Fatalf("LocalSubnets(%v) = %v, want %v", includeVirtual, got, want)
+		}
+	}
+
+	fakeAdapters(t, []winutil.AdapterPrefix{
+		ap("10.0.1.10/24", ifTypeWiFi, true),
+		ap("10.0.0.10/22", ifTypeEthernet, true),
+	}, nil)
+	want = []netip.Prefix{
+		mustPrefix(t, "10.0.1.0/24"),
+		mustPrefix(t, "10.0.0.0/22"),
+	}
+	for _, includeVirtual := range []bool{false, true} {
+		got, err := LocalSubnets(includeVirtual)
+		if err != nil {
+			t.Fatalf("LocalSubnets(%v) reverse order: %v", includeVirtual, err)
+		}
+		if !prefixesEqual(got, want) {
+			t.Fatalf("LocalSubnets(%v) reverse order = %v, want %v", includeVirtual, got, want)
+		}
+	}
+}
+
+func TestLocalSubnetsSkippedVirtualDoesNotHidePhysicalDuplicate(t *testing.T) {
+	const ifTypeTunnel = 131
+	fakeAdapters(t, []winutil.AdapterPrefix{
+		ap("192.168.1.5/24", ifTypeTunnel, true),
+		ap("192.168.1.10/24", ifTypeEthernet, true),
+	}, nil)
+
+	got, err := LocalSubnets(false)
+	if err != nil {
+		t.Fatalf("LocalSubnets(false): %v", err)
+	}
+	wantPhysical := []netip.Prefix{mustPrefix(t, "192.168.1.0/24")}
+	if !prefixesEqual(got, wantPhysical) {
+		t.Fatalf("LocalSubnets(false) = %v, want physical prefix %v", got, wantPhysical)
+	}
+
+	got, err = LocalSubnets(true)
+	if err != nil {
+		t.Fatalf("LocalSubnets(true): %v", err)
+	}
+	if !prefixesEqual(got, wantPhysical) {
+		t.Fatalf("LocalSubnets(true) = %v, want first-seen prefix %v", got, wantPhysical)
+	}
+}
+
+func TestLocalSubnetsDedupesAndKeepsFirstSeenOrder(t *testing.T) {
+	fakeAdapters(t, []winutil.AdapterPrefix{
+		ap("10.0.0.5/24", ifTypeWiFi, true),
+		ap("192.168.1.10/24", ifTypeEthernet, true),
+		ap("10.0.0.8/24", ifTypeEthernet, true),
+		ap("192.168.1.20/24", ifTypeWiFi, true),
+	}, nil)
+	want := []netip.Prefix{
+		mustPrefix(t, "10.0.0.0/24"),
+		mustPrefix(t, "192.168.1.0/24"),
+	}
+	for _, includeVirtual := range []bool{false, true} {
+		got, err := LocalSubnets(includeVirtual)
+		if err != nil {
+			t.Fatalf("LocalSubnets(%v): %v", includeVirtual, err)
+		}
+		if !prefixesEqual(got, want) {
+			t.Fatalf("LocalSubnets(%v) = %v, want first-seen order %v", includeVirtual, got, want)
+		}
+	}
+}
+
+func TestLocalSubnetsIncludeVirtualDedupesSharedPrefix(t *testing.T) {
+	const ifTypeTunnel = 131
+	fakeAdapters(t, []winutil.AdapterPrefix{
+		ap("192.168.1.10/24", ifTypeEthernet, true),
+		ap("172.20.0.1/20", ifTypeTunnel, true),
+		ap("172.20.0.2/20", ifTypeTunnel, true),
+		ap("192.168.1.20/24", ifTypeWiFi, true),
+	}, nil)
+
+	got, err := LocalSubnets(false)
+	if err != nil {
+		t.Fatalf("LocalSubnets(false): %v", err)
+	}
+	wantPhysical := []netip.Prefix{mustPrefix(t, "192.168.1.0/24")}
+	if !prefixesEqual(got, wantPhysical) {
+		t.Fatalf("LocalSubnets(false) = %v, want %v", got, wantPhysical)
+	}
+
+	got, err = LocalSubnets(true)
+	if err != nil {
+		t.Fatalf("LocalSubnets(true): %v", err)
+	}
+	wantAll := []netip.Prefix{
+		mustPrefix(t, "192.168.1.0/24"),
+		mustPrefix(t, "172.20.0.0/20"),
+	}
+	if !prefixesEqual(got, wantAll) {
+		t.Fatalf("LocalSubnets(true) = %v, want %v", got, wantAll)
+	}
+}
