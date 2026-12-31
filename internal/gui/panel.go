@@ -229,7 +229,7 @@ func (u *ui) shareRow(h model.Host, s model.Share) fyne.CanvasObject {
 	openBtn := widget.NewButtonWithIcon("Open", theme.FolderOpenIcon(), func() {
 		u.launch(explorerArgv(explorerPath(h.IP, s.Name)))
 	})
-	if isDenialShare(s) {
+	if model.IsSharesAccessDenied(s) {
 		row := container.NewHBox(
 			widget.NewIcon(theme.FolderIcon()),
 			widget.NewLabel(s.Remark),

@@ -418,7 +418,7 @@ func probeShares(ctx context.Context, h *model.Host, em *emitter, d deps) bool {
 
 	switch {
 	case errors.Is(err, probe.ErrAccessDenied):
-		deny := model.Share{Remark: "shares: access denied"}
+		deny := model.Share{Remark: model.SharesAccessDenied}
 		h.Shares = []model.Share{deny}
 		em.send(Event{Kind: EventShareFound, Host: model.Host{IP: h.IP, Shares: []model.Share{deny}}})
 	case err != nil:

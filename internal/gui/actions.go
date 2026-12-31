@@ -175,7 +175,7 @@ func sharesCell(h model.Host) string {
 	if len(h.Shares) == 0 {
 		return ""
 	}
-	if len(h.Shares) == 1 && h.Shares[0].Name == "" && h.Shares[0].Remark == "shares: access denied" {
+	if len(h.Shares) == 1 && model.IsSharesAccessDenied(h.Shares[0]) {
 		return "access denied"
 	}
 	first := h.Shares[0].Name
@@ -183,9 +183,4 @@ func sharesCell(h model.Host) string {
 		first = h.Shares[0].UNC
 	}
 	return fmt.Sprintf("%s (%s)", plural(len(h.Shares), "share"), first)
-}
-
-// isDenialShare reports whether s is the synthetic access-denied record.
-func isDenialShare(s model.Share) bool {
-	return s.Name == "" && s.Remark == "shares: access denied"
 }
