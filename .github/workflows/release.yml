@@ -23,7 +23,8 @@ on:
 
 # Tag pushes, the twice-daily schedule, and manual runs all build and verify
 # every platform; only a v* tag ref publishes (a dispatch also needs publish).
-# Runs queue instead of cancelling so a publish is never interrupted.
+# A v* tag is refused unless it matches version.Current and ci.yml passed
+# for that commit. Runs queue instead of cancelling so a publish is never interrupted.
 concurrency:
   group: release-publish
   cancel-in-progress: false
@@ -32,6 +33,72 @@ permissions:
   contents: read
 
 jobs:
+  # Tag pushes and tag dispatches must not build a mislabeled or untested
+  # tree. Scheduled and branch runs skip these checks and continue.
+  guard:
+    name: Guard release tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Skip unless this run is a v* tag
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: echo "Not a v* tag; release tag and CI guards do not apply."
+
+      - name: Checkout repository
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Require the tag to match version.Current
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          current=$(sed -n 's/^const Current = "\([^"]*\)"$/\1/p' internal/version/version.go)
+          if [ -z "$current" ] || [ "$(printf '%s\n' "$current" | wc -l)" -ne 1 ]; then
+            echo "Could not read a single version.Current from internal/version/version.go." >&2
+            exit 1
+          fi
+          if [ "${TAG#v}" != "$current" ]; then
+            echo "Release tag $TAG does not match version.Current ($current)." >&2
+            exit 1
+          fi
+          echo "Release tag $TAG matches version.Current ($current)."
+
+      - name: Require a successful CI run for this commit
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          # Same CI identity as release-main-macos.yml: the latest push run of
+          # ci.yml named CI for this exact commit on main.
+          run=$(gh api "$repo/actions/runs?branch=main&head_sha=$SHA&per_page=100" --paginate --slurp | jq -c '
+            [.[].workflow_runs[]]
+            | map(select(.path == ".github/workflows/ci.yml" and .event == "push" and .name == "CI"))
+            | max_by(.run_number)')
+          if [ "$run" = "null" ] || [ -z "$run" ]; then
+            echo "No CI push run found for $SHA on main." >&2
+            exit 1
+          fi
+          status=$(jq -r '.status' <<< "$run")
+          conclusion=$(jq -r '.conclusion' <<< "$run")
+          if [ "$status" != "completed" ] || [ "$conclusion" != "success" ]; then
+            echo "CI run for $SHA is ${status}/${conclusion}; a successful ci.yml push run is required." >&2
+            exit 1
+          fi
+          echo "CI run $(jq -r '.id' <<< "$run") succeeded for $SHA."
+
   # The schedule only rebuilds when main has moved. Each run costs one Windows
   # and two macOS runners, and macOS minutes bill at roughly ten times the
   # Linux rate on a private repository. The 14-hour window covers the 12-hour
@@ -69,7 +136,7 @@ jobs:
 
   build:
     name: Build Windows binaries
-    needs: changes
+    needs: [changes, guard]
     if: needs.changes.outputs.build == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
@@ -125,7 +192,7 @@ jobs:
 
   build-macos:
     name: Build macOS (${{ matrix.arch }})
-    needs: changes
+    needs: [changes, guard]
     if: needs.changes.outputs.build == 'true'
     strategy:
       fail-fast: false
