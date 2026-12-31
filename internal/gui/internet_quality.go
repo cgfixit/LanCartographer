@@ -79,30 +79,11 @@ func runQualityCommand(parent context.Context, path string, args ...string) (qua
 }
 
 func runDiagnosticCommand(parent context.Context, path string, args ...string) ([]byte, error) {
-	timeout, err := remainingDiagnosticTimeout(parent, qualityTimeout)
-	if err != nil {
-		return nil, err
-	}
-	stdout, _, err := macdiag.Run(parent, timeout, qualityOutputLimit, path, args...)
+	stdout, _, err := macdiag.Run(parent, qualityTimeout, qualityOutputLimit, path, args...)
 	if errors.Is(err, macdiag.ErrOutputLimit) {
 		return nil, errQualityOutputLimit
 	}
 	return stdout, err
-}
-
-func remainingDiagnosticTimeout(parent context.Context, fallback time.Duration) (time.Duration, error) {
-	if err := parent.Err(); err != nil {
-		return 0, err
-	}
-	deadline, ok := parent.Deadline()
-	if !ok {
-		return fallback, nil
-	}
-	remaining := time.Until(deadline)
-	if remaining <= 0 {
-		return 0, context.DeadlineExceeded
-	}
-	return remaining, nil
 }
 
 type qualityView struct {
