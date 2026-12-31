@@ -32,7 +32,10 @@ publishes the Apple Silicon and Intel ZIPs built by CI for each pull request
 merged into `main`. It waits at least five minutes after CI, Gitleaks, and
 CodeQL pass on the same commit, then publishes both ZIPs under
 `main-<commit SHA>`. Runner queue time and uploading can add to the delay.
-Use a `v*` tag for a versioned Windows and macOS release.
+Use a `v*` tag for a versioned Windows and macOS release. The tag must be
+`v` plus `version.Current`, CI must already have passed for that commit on
+`main`, and the tagged commit must include the release guard in
+`.github/workflows/release.yml`.
 
 GitHub can reject tag creation if a newer merge changes workflow files before
 an older commit is released. In that case, create `main-<commit SHA>` on the
