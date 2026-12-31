@@ -2,14 +2,15 @@
 // applies the authorization gate, drives the scan engine (one --range
 // target, or every local subnet when --range is omitted), and prints a
 // table or --json - JSON of the merged inventory to stdout. All diagnostics go
-// to stderr. Exit codes: 0 success; 2 invalid input, authorization refusal,
-// scan failure, a failed table or JSON stdout write, or a failed JSON file
-// export; 3 no usable local interfaces on the omitted --range path; 4
-// completed scan with unmet expectations.
+// to stderr. Exit codes: 0 success, including -h/--help; 2 invalid input,
+// authorization refusal, scan failure, a failed table or JSON stdout write,
+// or a failed JSON file export; 3 no usable local interfaces on the omitted
+// --range path; 4 completed scan with unmet expectations.
 package cli
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -76,6 +77,9 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 	})
 	authorized := fs.Bool("i-am-authorized", false, "confirm authorization for ranges that require it")
 	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0 // flag package already wrote usage to stderr
+		}
 		return 2 // flag package already reported to stderr
 	}
 	if fs.NArg() != 0 {
