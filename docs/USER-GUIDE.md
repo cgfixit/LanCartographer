@@ -358,7 +358,8 @@ The walk below is the actual call chain in the code, starting at
 1. **Target selection.** The GUI asks `internal/discover` for your local
    usable subnets through Windows `GetAdaptersAddresses` or macOS
    `net.Interfaces()`, filtering virtual adapters and masking addresses to
-   their on-link prefixes. **Scan** calls `scan.ValidateTarget` before
+   their on-link prefixes. Duplicate prefixes from more than one adapter are
+   kept once. **Scan** calls `scan.ValidateTarget` before
    confirmation, an Internet Quality queue, or inventory replacement. IPv6,
    an IPv4-mapped prefix, and anything broader than a `/12` show a status
    error and leave the table, selection, session, and measurement in place.
@@ -409,7 +410,7 @@ The walk below is the actual call chain in the code, starting at
    liveness budget; the probe budget is 2×).
 
 6. **Service identification.** Open ports get a label from a classifier
-   (`internal/probe/classify.go`): 445 → `smb`, 3389 → `rdp`, and so on. If
+   (`internal/probe/classify.go`): 445 → `SMB`, 3389 → `RDP`, and so on. If
    the label is `Web`, known web ports receive HTTP/HTTPS title enrichment
    (HTTPS on 443/8443). An `unknown` port receives an HTTP `GET /` and can
    be promoted to `Web`. Requests have a one-second timeout and a 32 KiB cap

@@ -84,7 +84,9 @@ first tag, then a one-shot CLI service check and Windows Connections.
 ## How it works
 
 - **Subnet discovery:** local IPv4 subnets come from Windows adapter APIs or
-  macOS network interfaces and expand into candidate host addresses.
+  macOS network interfaces. Duplicate prefixes from more than one adapter are
+  kept once, so each local subnet is scanned once. Those prefixes expand into
+  candidate host addresses.
 - **Host liveness:** each address is dialed on 445, 80, 443, 135, 139, 22,
   3389, 8080 and 8443, plus the scan's selected ports (duplicates skipped).
   The first successful connect marks the host alive and cancels the other
@@ -136,7 +138,7 @@ than a `/22`. Refusal exits without touching the network.
 
 Exit codes:
 
-- `0` — scan, any export and any requested expectations succeeded
+- `0` — `--help` / `-h` printed usage, or a scan, any export and any requested expectations succeeded
 - `2` — bad arguments, an authorization refusal, a scan failure, a failed table or JSON stdout write, or a failed `--json` file export
 - `3` — no usable local interfaces (only when `--range` is omitted)
 - `4` — scan completed with an unmet or unconfirmed expectation

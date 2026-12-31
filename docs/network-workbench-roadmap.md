@@ -18,7 +18,7 @@ verify the service → share selected evidence.
 | Phase | Work | State | Blocked by |
 |---|---|---|---|
 | 0 | Reconcile the plan, stabilize `main` | Complete 2026-12-18 | — |
-| 1 | [macOS diagnostics wave 2](#phase-1-finish-macos-diagnostics-wave-2) | **Next.** Wi-Fi comparison shipped; the rest not started | Native Mac time |
+| 1 | [macOS diagnostics wave 2](#phase-1-finish-macos-diagnostics-wave-2) | **Next.** `macdiag.Run` hardening shipped in #150 (`cd079d9`); native Apple silicon qualification and the Wi-Fi checklist remain | Native Mac time |
 | 2 | [Windows acceptance and first tag](#phase-2-run-native-windows-acceptance-and-decide-the-first-tag) | Not started | Native Windows time |
 | 3 | [One-shot CLI service check](#phase-3-add-a-one-shot-cli-service-check) | Gated | Phase 2 evidence and one recorded real use |
 | 4 | [Windows Connections](#phase-4-bring-connections-to-windows) | Not started | Neutral row model |
@@ -48,7 +48,7 @@ Phases 5 through 9 are later options. They must not delay the first release.
 
 Owner-approved order (#40, 2026-11-16 and 2026-11-20):
 
-1. **Harden `macdiag.Run`** with no behavior change: a required positive
+1. **Harden `macdiag.Run`** — shipped in #150 (`cd079d9`). With no behavior change: a required positive
    timeout rejected before any subprocess starts, typed missing-binary,
    timeout and non-zero-exit errors that still unwrap to `os.ErrNotExist`,
    `context.DeadlineExceeded` and `*exec.ExitError`, and
