@@ -22,7 +22,7 @@ func TestRun_ICMPOnly(t *testing.T) {
 	opts := probe.Options{Ports: []int{port}, DialTimeout: 50 * time.Millisecond, ProbeTimeout: 100 * time.Millisecond, Concurrency: 2}
 	d := defaultDeps(opts)
 	// Simulate filtered TCP and an empty ARP cache; ICMP uses the real OS probe.
-	d.dial = func(context.Context, netip.Addr, int) bool { return false }
+	d.dial = func(context.Context, netip.Addr, int) error { return context.DeadlineExceeded }
 	d.arp = func(netip.Addr) bool { return false }
 	events, err := runCollect(context.Background(), netip.MustParsePrefix("127.0.0.1/32"), opts, d)
 	if err != nil {

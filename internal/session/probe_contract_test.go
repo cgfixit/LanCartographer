@@ -19,8 +19,8 @@ import (
 // the inventory-vN marker must change when a probe records something
 // different. These values pair the marker with the code it describes.
 const (
-	contractMarker = "inventory-v3"
-	contractHash   = "43a47c413901349f"
+	contractMarker = "inventory-v4"
+	contractHash   = "8205e717f63338aa"
 )
 
 var contractSources = []string{

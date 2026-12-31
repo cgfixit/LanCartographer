@@ -101,7 +101,7 @@ func New(target netip.Prefix, opts probe.Options, version string) Session {
 	n = min(n, probe.MaxConcurrency)
 	// Sessions from different app versions compare when this matches. Bump
 	// inventory-vN when a probe change alters what is recorded.
-	methods := "inventory-v3:tcp+arp;names+cache;smb;http-1s-32KiB-verified-no-redirects+tls-expiry"
+	methods := "inventory-v4:tcp+arp;names+cache;smb;http-1s-32KiB-verified-no-redirects+tls-expiry"
 	if runtime.GOOS == "darwin" {
 		methods += ";icmp"
 	}

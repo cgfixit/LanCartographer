@@ -2,7 +2,9 @@ package discover
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"runtime"
 	"sync"
@@ -37,7 +39,9 @@ func runAlive(t *testing.T, ctx context.Context, ip netip.Addr, lim *probe.Limit
 	}
 }
 
-func failDial(context.Context, netip.Addr, int) bool { return false }
+var errNoAnswer = errors.New("no answer")
+
+func failDial(context.Context, netip.Addr, int) error { return errNoAnswer }
 
 func TestAlive_ARPOnly(t *testing.T) {
 	alive, via := runAlive(t, context.Background(), testIP, probe.NewLimiter(0), failDial, func(netip.Addr) bool { return true })
@@ -47,7 +51,12 @@ func TestAlive_ARPOnly(t *testing.T) {
 }
 
 func TestAlive_OneTCPSuccess(t *testing.T) {
-	dial := func(_ context.Context, _ netip.Addr, port int) bool { return port == 445 }
+	dial := func(_ context.Context, _ netip.Addr, port int) error {
+		if port == 445 {
+			return nil
+		}
+		return errNoAnswer
+	}
 	alive, via := runAlive(t, context.Background(), testIP, probe.NewLimiter(0), dial, func(netip.Addr) bool { return false })
 	if !alive || via != "tcp" {
 		t.Fatalf("got (%v, %q), want (true, \"tcp\")", alive, via)
@@ -61,19 +70,64 @@ func TestAlive_Dead(t *testing.T) {
 	}
 }
 
+// A refusal proves something answered. ARP keeps priority, and an open port
+// wins even when every refusal arrives first.
+func TestAlive_Refused(t *testing.T) {
+	// The errno differs by platform, so take one from a real loopback refusal.
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.Close()
+	_, refusal := net.Dial("tcp4", l.Addr().String())
+	if !probe.IsConnectionRefused(refusal) {
+		t.Fatalf("fixture dial = %v, want a refusal", refusal)
+	}
+	refused := func(context.Context, netip.Addr, int) error { return refusal }
+	for _, tc := range []struct {
+		name string
+		dial DialFunc
+		arp  bool
+		want string
+	}{
+		{"all refused", refused, false, "tcp-refused"},
+		{"refused with an ARP entry", refused, true, "arp"},
+		{"one refused, others silent", func(ctx context.Context, ip netip.Addr, port int) error {
+			if port == 22 {
+				return refused(ctx, ip, port)
+			}
+			return errNoAnswer
+		}, false, "tcp-refused"},
+		{"open after refusals", func(ctx context.Context, ip netip.Addr, port int) error {
+			if port == 8443 {
+				time.Sleep(20 * time.Millisecond)
+				return nil
+			}
+			return refused(ctx, ip, port)
+		}, false, "tcp"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			alive, via := runAlive(t, context.Background(), testIP, probe.NewLimiter(0), tc.dial, func(netip.Addr) bool { return tc.arp })
+			if !alive || via != tc.want {
+				t.Fatalf("got (%v, %q), want (true, %q)", alive, via, tc.want)
+			}
+		})
+	}
+}
+
 // TestAlive_ShortCircuitsOnSuccess has one fast successful dial while all
 // other ports block until their ctx is cancelled. Alive must return promptly
 // with ("tcp") and every blocked dial must observe the cancellation.
 func TestAlive_ShortCircuitsOnSuccess(t *testing.T) {
 	var blockedStarted, sawCancel atomic.Int32
-	dial := func(ctx context.Context, _ netip.Addr, port int) bool {
+	dial := func(ctx context.Context, _ netip.Addr, port int) error {
 		if port == 445 {
-			return true
+			return nil
 		}
 		blockedStarted.Add(1)
 		<-ctx.Done()
 		sawCancel.Add(1)
-		return false
+		return errNoAnswer
 	}
 	start := time.Now()
 	alive, via := runAlive(t, context.Background(), testIP, probe.NewLimiter(0), dial, func(netip.Addr) bool {
@@ -105,11 +159,11 @@ func TestAlive_ShortCircuitsOnSuccess(t *testing.T) {
 func TestAlive_RespectsCallerCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var wg sync.WaitGroup
-	dial := func(ctx context.Context, _ netip.Addr, _ int) bool {
+	dial := func(ctx context.Context, _ netip.Addr, _ int) error {
 		wg.Add(1)
 		defer wg.Done()
 		<-ctx.Done()
-		return false
+		return errNoAnswer
 	}
 	go func() {
 		time.Sleep(50 * time.Millisecond)
@@ -128,11 +182,11 @@ func TestAlive_RespectsCallerCancellation(t *testing.T) {
 func TestAlive_AllPortsProbed(t *testing.T) {
 	var mu sync.Mutex
 	seen := map[int]bool{}
-	dial := func(_ context.Context, _ netip.Addr, port int) bool {
+	dial := func(_ context.Context, _ netip.Addr, port int) error {
 		mu.Lock()
 		seen[port] = true
 		mu.Unlock()
-		return false
+		return errNoAnswer
 	}
 	runAlive(t, context.Background(), testIP, probe.NewLimiter(0), dial, func(netip.Addr) bool { return false })
 	mu.Lock()
@@ -147,11 +201,11 @@ func TestAlive_AllPortsProbed(t *testing.T) {
 func TestAlive_SelectedPortsDeduplicated(t *testing.T) {
 	var mu sync.Mutex
 	calls := map[int]int{}
-	dial := func(_ context.Context, _ netip.Addr, port int) bool {
+	dial := func(_ context.Context, _ netip.Addr, port int) error {
 		mu.Lock()
 		calls[port]++
 		mu.Unlock()
-		return false
+		return errNoAnswer
 	}
 	Alive(context.Background(), testIP, probe.NewLimiter(2), dial, func(netip.Addr) bool { return false }, 50001, 50001, 445)
 	if calls[50001] != 1 {
@@ -169,9 +223,12 @@ func TestAlive_SelectedPortsDeduplicated(t *testing.T) {
 // not start.
 func TestAlive_FirstSuccessReleasesTheBudget(t *testing.T) {
 	var dialed atomic.Int32
-	dial := func(_ context.Context, _ netip.Addr, port int) bool {
+	dial := func(_ context.Context, _ netip.Addr, port int) error {
 		dialed.Add(1)
-		return port == 445
+		if port == 445 {
+			return nil
+		}
+		return errNoAnswer
 	}
 	alive, via := runAlive(t, context.Background(), testIP, probe.NewLimiter(1), dial, func(netip.Addr) bool {
 		t.Error("arp must not be consulted once tcp succeeded")
@@ -192,11 +249,11 @@ func TestAlive_CompletesEveryPortUnderSmallBudget(t *testing.T) {
 	extra := benchPorts(20000, extraN)
 	var mu sync.Mutex
 	calls := map[int]int{}
-	dial := func(_ context.Context, _ netip.Addr, port int) bool {
+	dial := func(_ context.Context, _ netip.Addr, port int) error {
 		mu.Lock()
 		calls[port]++
 		mu.Unlock()
-		return false
+		return errNoAnswer
 	}
 	alive, via := runAlive(t, context.Background(), testIP, probe.NewLimiter(1), dial, func(netip.Addr) bool { return false }, extra...)
 	if alive || via != "" {
@@ -244,7 +301,7 @@ func aliveBlockedGrowth(t *testing.T, limit, extraN int) int {
 	started := make(chan struct{}, limit+8)
 	release := make(chan struct{})
 	defer close(release)
-	dial := func(ctx context.Context, _ netip.Addr, _ int) bool {
+	dial := func(ctx context.Context, _ netip.Addr, _ int) error {
 		c := current.Add(1)
 		for {
 			p := peak.Load()
@@ -258,7 +315,7 @@ func aliveBlockedGrowth(t *testing.T, limit, extraN int) int {
 		case <-release:
 		}
 		current.Add(-1)
-		return false
+		return errNoAnswer
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -334,9 +391,9 @@ func TestAlive_FullBudgetSpawnsNoPortGoroutines(t *testing.T) {
 	base := runtime.NumGoroutine()
 	done := make(chan struct{}, 1)
 	go func() {
-		Alive(ctx, testIP, lim, func(context.Context, netip.Addr, int) bool {
+		Alive(ctx, testIP, lim, func(context.Context, netip.Addr, int) error {
 			dials.Add(1)
-			return false
+			return errNoAnswer
 		}, func(netip.Addr) bool {
 			arp.Add(1)
 			return false

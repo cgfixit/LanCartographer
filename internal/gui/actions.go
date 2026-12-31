@@ -65,6 +65,8 @@ func foundViaLabel(v string) string {
 	switch v {
 	case "tcp":
 		return "TCP connection"
+	case "tcp-refused":
+		return "TCP refusal (no open port)"
 	case "arp":
 		return "ARP cache"
 	case "icmp":

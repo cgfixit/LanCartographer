@@ -63,7 +63,7 @@ first tag, then a one-shot CLI service check and Windows Connections.
 |---|---|
 | Live scan | Scan a selected or entered IPv4 range with an editable TCP port list (**Default ports** restores it; ranges and invalid values are rejected before scanning). Hosts and open ports stream into the table; the status bar counts hosts, open ports and shares next to the progress bar and elapsed time |
 | Authorization gate | IPv6, IPv4-mapped, and broader-than-`/12` ranges are rejected before confirmation and leave inventory and session in place. Supported off-subnet, non-RFC 1918, or broader-than-`/22` ranges need confirmation (CLI `--i-am-authorized`). Check Service and Wake-on-LAN confirm each target. No account, telemetry or update check |
-| Host discovery | TCP connect, then ARP, then (macOS) one ICMP echo, so a host with every probed port closed still appears; see [How it works](#how-it-works) |
+| Host discovery | TCP connect, then ARP, then a refused connection, then (macOS) one ICMP echo, so a host with every probed port closed still appears; see [How it works](#how-it-works) |
 | Inventory table | Sort by status, name, IP, MAC, vendor, ports or shares. The selected row stays highlighted, ports read compactly (`22 SSH, 443 Web`), and values the scan did not learn show a dim `—` |
 | Host details | Open ports first, each with **Check…**. Closed, unanswered and unconfirmed ports are grouped below |
 | Port states | JSON reports `open`, `closed` (connection refused), `timeout`, or `unconfirmed` (another dial failure). Open ports carry a service label. Bounded HTTP/HTTPS probes can add a title and certificate expiry, with the trust result for ports 443 and 8443 |
@@ -88,9 +88,10 @@ first tag, then a one-shot CLI service check and Windows Connections.
 - **Host liveness:** each address is dialed on 445, 80, 443, 135, 139, 22,
   3389, 8080 and 8443, plus the scan's selected ports (duplicates skipped).
   The first successful connect marks the host alive and cancels the other
-  dials. ARP is the next fallback; on macOS, a host still undetected gets one
-  ICMP echo through the system `ping` (one-second cap), so a host with no open
-  TCP ports can still report alive.
+  dials. The fallbacks are ARP, then a refused connection, then (macOS) one ICMP
+  echo through the system `ping` (one-second cap), so a host with no open TCP
+  ports can still report alive. A firewall can also send refusals for an
+  address with no device.
 - **Concurrency:** up to 64 host workers run at once. A separate dial budget
   (default 128, hard cap 256) bounds in-flight TCP dials for liveness and port
   probes. Each dial goroutine starts only after it holds a slot, so pending
@@ -192,7 +193,7 @@ or expectation check. Check the exit status (`set -o pipefail` helps in pipeline
 ![Native comparison of synthetic sessions](docs/verification/session-review/summary-dark.jpg)
 
 Comparison requires two completed sessions with matching context, requested
-range, probe profile and recorded source interfaces/platform; otherwise the
+range, probe profile and recorded source IPv4 networks/platform; otherwise the
 view explains the mismatch and disables export. Sessions from different app
 versions compare with a note. An update needs a new baseline only when it
 changes what the probes record. Cancelled or failed

@@ -103,7 +103,8 @@ A `closed` expectation requires a connection refusal. Any mismatch,
 timeout, or unconfirmed result for an expected port returns `4`. JSON
 records timeouts as `timeout` and other dial failures, such as a missing
 route or a local socket error, as `unconfirmed`. An incomplete scan gives
-no verdict. `absent` means the completed scan did not observe the host.
+no verdict. `absent` means the completed scan did not observe the host. A
+refused connection counts as observed.
 A silent device can still be on the network. Use
 [Check Service](#check-a-service) for HTTP or TLS diagnostics.
 
@@ -124,7 +125,7 @@ A silent device can still be on the network. Use
    a saved second session with **Open after…**.
 3. Read the compatibility result before selecting changes. Both sessions must
    be complete and have matching context, range, probe profile and available
-   source-interface/platform snapshots. After must not predate Before.
+   source-network/platform snapshots. After must not predate Before.
    Different app versions add a note, because an update can cause some
    differences, such as a new vendor name. The context is your explicit label, not detected network
    identity; keep it consistent only when the two scans belong together.
@@ -147,6 +148,8 @@ the other scan, the pair is one **Address (matched by MAC)** difference and
 its ports are compared. Private (randomized) and repeated MACs never pair.
 Names can come from the MAC-keyed cache. The source snapshot records local
 interfaces, including other active interfaces; sockets still follow OS routes.
+Comparison uses only each interface's name and IPv4 network, so a rotated IPv6
+address or a new lease on the same network does not block it.
 Routes and DNS configuration are not captured, and addresses are not permanent
 device identities. Session JSON is editable, not authenticated evidence.
 
@@ -158,7 +161,7 @@ addresses/platform, timestamps, completion state and progress. Cancelled,
 failed and incomplete scans may be saved, but cannot form a completed comparison.
 Files use schema version 1, with an 8 MiB and 65,536-host limit. A
 certificate expiry must be a scan-recorded UTC date on an open port.
-Earlier sessions still open. New scans record the `inventory-v3` probe
+Earlier sessions still open. New scans record the `inventory-v4` probe
 profile, which keeps comparisons within the same port-state rules. A
 session containing an `unconfirmed` observation requires a build that
 supports that state. Only saved sessions can be opened in Sessions. Session
@@ -189,7 +192,7 @@ background monitoring, automatic upload or session migration.
 | No finished scan | Finish or stop a GUI scan, then choose **Use current scan**, or open saved sessions. Favorites are not a scan. |
 | Missing site/context | Enter the real site/project context in After, then save. Before retains the context in its file. |
 | Incomplete scan | Keep the partial session if useful, then run a fresh authorized scan to completion for comparison. |
-| Scope/profile/source mismatch | Read the stated reason. A changed VPN, local address, interface or platform can change the source snapshot. Take a new baseline appropriate to the investigation; do not relabel unrelated scans just to enable export. |
+| Scope/profile/source mismatch | Read the stated reason. A changed VPN, IPv4 network, interface or platform blocks comparison. Take a new baseline appropriate to the investigation; do not relabel unrelated scans just to enable export. |
 | After predates Before | Reopen the files on the correct sides. |
 | Zero differences or none selected | Export requires at least one selected difference. A compatible pair with no differences has nothing to select. |
 | Unsupported/invalid file | Use a saved session from a compatible build, within the file limits. Raw inventory JSON is not a session. |
@@ -383,11 +386,14 @@ The walk below is the actual call chain in the code, starting at
    rate) plus the selected scan ports. Duplicates are skipped. The dials share
    the scan limiter. The first success wins and cancels the rest. If no port
    answers, an ARP lookup (`SendARP` on Windows, the ARP cache on macOS) is
-   the next fallback. On macOS, a host still undetected gets one ICMP echo
+   the next fallback. Failing that, a refused dial also counts, because
+   something answered for that address. A firewall can send that refusal too,
+   so a routed range behind one can list addresses with no device. On macOS, a
+   host still undetected gets one ICMP echo
    request through `/sbin/ping`, using the same concurrency limiter and a
    one-second timeout that Stop can cancel. A host can be alive with every
    probed TCP port closed or filtered. The result is recorded as `FoundVia`:
-   `"tcp"`, `"arp"`, or `"icmp"`. Port states still describe the TCP probes.
+   `"tcp"`, `"arp"`, `"tcp-refused"` or `"icmp"`. Port states still describe the TCP probes.
    No liveness answer → the worker moves on; the address is not reported.
    This does not establish that a device is powered off.
 

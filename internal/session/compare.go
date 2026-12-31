@@ -86,13 +86,32 @@ func compareProfiles(before, after Session) ([]int, []string) {
 		reasons = append(reasons, "Probe profiles differ.")
 	}
 	bs, as := before.Source, after.Source
-	bs.Interfaces, as.Interfaces = slices.Clone(bs.Interfaces), slices.Clone(as.Interfaces)
-	slices.Sort(bs.Interfaces)
-	slices.Sort(as.Interfaces)
+	bs.Interfaces, as.Interfaces = ipv4Networks(bs.Interfaces), ipv4Networks(as.Interfaces)
 	if !reflect.DeepEqual(bs, as) {
-		reasons = append(reasons, "Recorded source interfaces or platform differ (routes are OS-selected).")
+		reasons = append(reasons, "Recorded source IPv4 networks or platform differ (routes are OS-selected).")
 	}
 	return bp.Ports, reasons
+}
+
+// ipv4Networks reduces recorded "name address/bits" entries to the IPv4
+// network of each interface. Scans are IPv4-only, while IPv6 privacy addresses
+// and DHCP leases rotate without changing what a scan can reach. An entry that
+// does not parse is kept whole, so it must still match.
+func ipv4Networks(interfaces []string) []string {
+	out := []string{}
+	for _, entry := range interfaces {
+		// Windows interface names can contain spaces.
+		i := strings.LastIndex(entry, " ")
+		if p, err := netip.ParsePrefix(entry[i+1:]); err == nil {
+			if !p.Addr().Is4() {
+				continue
+			}
+			entry = entry[:i+1] + p.Masked().String()
+		}
+		out = append(out, entry)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 func Compare(before, after Session) Comparison {
