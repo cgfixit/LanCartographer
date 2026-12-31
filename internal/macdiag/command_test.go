@@ -117,6 +117,23 @@ func TestRunTimeout(t *testing.T) {
 	}
 }
 
+func TestRunParentDeadlineBeatsLongerTimeout(t *testing.T) {
+	path, args := helperCommand("sleep", "10s")
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	started := time.Now()
+	_, _, err := Run(ctx, 45*time.Second, 1024, path, args...)
+	if !errors.Is(err, ErrTimeout) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("parent deadline = %v", err)
+	}
+	if errors.Is(err, ErrOutputLimit) {
+		t.Fatal("parent deadline reported as output limit")
+	}
+	if time.Since(started) > 3*time.Second {
+		t.Fatal("parent deadline was not reaped promptly")
+	}
+}
+
 func TestRunParentCancel(t *testing.T) {
 	path, args := helperCommand("sleep", "10s")
 	ctx, cancel := context.WithCancel(t.Context())
