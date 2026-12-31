@@ -4,6 +4,7 @@ package discover
 
 import (
 	"net/netip"
+	"slices"
 
 	"github.com/local/lancartographer/internal/winutil"
 )
@@ -25,7 +26,9 @@ func isPhysical(ifType uint32) bool {
 
 // LocalSubnets returns the IPv4 subnets of adapters that are up, skipping
 // loopback, link-local, and unspecified addresses. Virtual adapters are
-// skipped unless includeVirtual is true.
+// skipped unless includeVirtual is true. Exact duplicate prefixes appear
+// once, in first-seen order; overlapping prefixes with different lengths
+// are kept.
 func LocalSubnets(includeVirtual bool) ([]netip.Prefix, error) {
 	aps, err := adapterPrefixes()
 	if err != nil {
@@ -41,6 +44,9 @@ func LocalSubnets(includeVirtual bool) ([]netip.Prefix, error) {
 			continue
 		}
 		if !includeVirtual && !isPhysical(ap.IfType) {
+			continue
+		}
+		if slices.Contains(out, ap.Prefix) {
 			continue
 		}
 		out = append(out, ap.Prefix)
