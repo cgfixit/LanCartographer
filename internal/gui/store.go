@@ -83,7 +83,7 @@ func (s *hostStore) counts() (hosts, openPorts, shares int) {
 			}
 		}
 		for _, share := range h.Shares {
-			if !isDenialShare(share) {
+			if !model.IsSharesAccessDenied(share) {
 				shares++
 			}
 		}

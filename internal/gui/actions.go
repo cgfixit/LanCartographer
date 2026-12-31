@@ -184,8 +184,3 @@ func sharesCell(h model.Host) string {
 	}
 	return fmt.Sprintf("%s (%s)", plural(len(h.Shares), "share"), first)
 }
-
-// isDenialShare reports whether s is the synthetic access-denied record.
-func isDenialShare(s model.Share) bool {
-	return model.IsSharesAccessDenied(s)
-}

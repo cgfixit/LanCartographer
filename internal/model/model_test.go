@@ -52,6 +52,9 @@ func TestSharesAccessDenied(t *testing.T) {
 	if !IsSharesAccessDenied(Share{Remark: SharesAccessDenied}) {
 		t.Error("IsSharesAccessDenied() = false, want true for the synthetic denial record")
 	}
+	if !IsSharesAccessDenied(Share{Remark: SharesAccessDenied, Type: "disk", UNC: `\\host\x`}) {
+		t.Error("IsSharesAccessDenied() = false, want true when Type or UNC is set")
+	}
 	if IsSharesAccessDenied(Share{Name: "IPC$", Remark: SharesAccessDenied}) {
 		t.Error("IsSharesAccessDenied() = true, want false when Name is set")
 	}
@@ -78,6 +81,10 @@ func TestSharesSummary(t *testing.T) {
 	denied := Host{Shares: []Share{{Remark: "shares: access denied"}}}
 	if got := denied.SharesSummary(); got != "shares: access denied" {
 		t.Errorf("SharesSummary() with access denied = %q", got)
+	}
+	named := Host{Shares: []Share{{Name: "DATA", Remark: SharesAccessDenied, UNC: `\\h\DATA`}}}
+	if got := named.SharesSummary(); got == SharesAccessDenied {
+		t.Errorf("SharesSummary() treated a named share as access denied: %q", got)
 	}
 }
 

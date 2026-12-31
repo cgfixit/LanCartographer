@@ -268,6 +268,9 @@ func tableCell(s string) string {
 // skipped (the engine's synthetic access-denied record); a host with
 // ONLY that record prints "shares: access denied".
 func sharesCell(h model.Host) string {
+	if len(h.Shares) == 1 && model.IsSharesAccessDenied(h.Shares[0]) {
+		return model.SharesAccessDenied
+	}
 	var parts []string
 	for _, s := range h.Shares {
 		if s.Name == "" {
@@ -281,12 +284,6 @@ func sharesCell(h model.Host) string {
 			part += ":" + s.Remark
 		}
 		parts = append(parts, part)
-	}
-	if len(parts) == 0 {
-		if len(h.Shares) > 0 {
-			return model.SharesAccessDenied
-		}
-		return ""
 	}
 	return strings.Join(parts, ", ")
 }

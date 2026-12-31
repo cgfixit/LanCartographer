@@ -159,14 +159,18 @@ func TestSharesCell(t *testing.T) {
 	if got := sharesCell(h); got != "access denied" {
 		t.Errorf("denial = %q", got)
 	}
+	h.Shares = []model.Share{{Remark: "other"}}
+	if got := sharesCell(h); got != "1 share ()" {
+		t.Errorf("nameless non-denial = %q", got)
+	}
 	h.Shares = []model.Share{{Name: "DATA", UNC: `\\10.0.0.1\DATA`}, {Name: "IPC$"}}
 	if got := sharesCell(h); got != "2 shares (DATA)" {
 		t.Errorf("two shares = %q", got)
 	}
-	if !isDenialShare(model.Share{Remark: "shares: access denied"}) {
+	if !model.IsSharesAccessDenied(model.Share{Remark: "shares: access denied"}) {
 		t.Error("denial share not detected")
 	}
-	if isDenialShare(model.Share{Name: "IPC$"}) {
+	if model.IsSharesAccessDenied(model.Share{Name: "IPC$"}) {
 		t.Error("IPC$ mistaken for denial")
 	}
 }

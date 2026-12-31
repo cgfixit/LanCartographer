@@ -309,6 +309,25 @@ func TestSharesCellFormatting(t *testing.T) {
 	}
 }
 
+func TestSharesCellUsesDenialHelper(t *testing.T) {
+	if got := sharesCell(model.Host{Shares: []model.Share{{Remark: model.SharesAccessDenied}}}); got != model.SharesAccessDenied {
+		t.Errorf("denial = %q, want %q", got, model.SharesAccessDenied)
+	}
+	if got := sharesCell(model.Host{}); got != "" {
+		t.Errorf("empty = %q, want empty", got)
+	}
+	if got := sharesCell(model.Host{Shares: []model.Share{{Remark: "other"}}}); got != "" {
+		t.Errorf("nameless non-denial = %q, want empty", got)
+	}
+	mixed := model.Host{Shares: []model.Share{
+		{Remark: model.SharesAccessDenied},
+		{Name: "DATA", Type: "disk"},
+	}}
+	if got := sharesCell(mixed); got != "DATA(disk)" {
+		t.Errorf("mixed = %q, want named share only", got)
+	}
+}
+
 func TestJSONExportRoundTrip(t *testing.T) {
 	h := model.Host{IP: netip.MustParseAddr("192.168.1.30"), Alive: true, Name: "box"}
 	d := fakeDeps([]string{"192.168.1.0/24"}, h)
